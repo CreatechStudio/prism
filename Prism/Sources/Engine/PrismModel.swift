@@ -838,10 +838,16 @@ final class PrismModel {
 
     // MARK: Launch at login
 
+    /// macOS keeps this, not Prism, so SwiftUI has to be told when it changes or the menu keeps its old tick.
     var launchesAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
+        get {
+            access(keyPath: \.launchesAtLogin)
+            return SMAppService.mainApp.status == .enabled
+        }
         set {
-            try? newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+            withMutation(keyPath: \.launchesAtLogin) {
+                try? newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+            }
         }
     }
 }
