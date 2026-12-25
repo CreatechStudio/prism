@@ -42,7 +42,12 @@ rm -f "$DIST/Prism-$VERSION.zip" "$DIST/Prism-$VERSION.dmg"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/Prism-$VERSION.zip"
 STAGE=$(mktemp -d)
 cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Prism" -srcfolder "$STAGE" -ov -format UDZO -fs APFS "$DIST/Prism-$VERSION.dmg" >/dev/null 2>&1
+# hdiutil now and then fails for no lasting reason ("Resource busy"), so it gets a few tries.
+for try in 1 2 3; do
+  hdiutil create -volname "Prism" -srcfolder "$STAGE" -ov -format UDZO -fs APFS "$DIST/Prism-$VERSION.dmg" >/dev/null && break
+  [[ $try == 3 ]] && { echo "Couldn't make the DMG." >&2; exit 1; }
+  sleep 3
+done
 rm -rf "$STAGE"
 "../.build/Release/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" --account prism "$DIST/Prism-$VERSION.zip" > "$DIST/Prism-$VERSION.sig"
 echo "✓ dist/Prism-$VERSION.dmg and .zip (self-signed, not notarized; zip signed for updates)"
