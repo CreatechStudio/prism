@@ -14,7 +14,9 @@ struct PrismApp: App {
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.presented)
         .commands {
-            CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .newItem) {
+                Button("Open Audio File…") { model.chooseFile() }.keyboardShortcut("o")
+            }
             CommandGroup(after: .appInfo) { CheckForUpdatesButton() }
             CommandGroup(replacing: .help) { ReportProblemButton() }
         }
@@ -53,6 +55,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = arguments.firstIndex(of: "--tap-pid"), let pid = pid_t(arguments[i + 1]) { Self.model.debugTap(pid: pid) }
         if arguments.contains("--on") || UserDefaults.standard.bool(forKey: "on") { Self.model.turnOn() }
     }
+
+    func applicationWillTerminate(_ notification: Notification) { Self.model.finishSaving() }
 
     /// Closing the window keeps the music flowing; Prism quits only when asked.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

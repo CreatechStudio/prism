@@ -6,9 +6,9 @@ Take the vocals out of anything.
 
 Prism is a realtime stem-splitter for Mac, allowing you to take vocals out of any audio, as it plays. Turn the singer off in Spotify, Apple Music, YouTube or any app, and keep the song.
 
-**[Download Prism for Mac](https://github.com/mattfalconer/prism/releases/latest/download/Prism.dmg)** · macOS 26 or later · Apple silicon
+**[Download Prism for Mac](https://github.com/CreatechStudio/prism/releases/latest/download/Prism.dmg)** · macOS 26 or later · Apple silicon
 
-More at [prism.mattfalconer.com](https://prism.mattfalconer.com).
+This is CreatechStudio's fork of [Matt Falconer's Prism](https://github.com/mattfalconer/prism). It adds saving songs and opening audio files. It isn't notarized by Apple, so the first time macOS refuses to open it, go to System Settings › Privacy & Security and choose Open Anyway.
 
 ## Presets
 
@@ -19,6 +19,16 @@ More at [prism.mattfalconer.com](https://prism.mattfalconer.com).
 - **Rhythm:** only the drums and bass.
 
 Every stem also has its own level, mute and solo.
+
+## Saving songs
+
+Click the save button at the bottom of the panel and tick any of the presets above. Songs go to `Music/Prism`, or a folder you choose, as Apple Lossless files in a folder per song.
+
+- **Spotify and Apple Music:** each song is saved under its title once Prism has heard it from start to finish. A song you joined partway or skipped around in isn't saved.
+- **Other apps:** Prism can't tell which song is playing, so each stretch of sound is saved under the time it started.
+- **Audio files:** choose Open Audio File… in the source menu to play a file through Prism, and Save Now to split the whole file at once.
+
+Prism never replaces a file it has already saved.
 
 ## Good to know
 
@@ -38,13 +48,13 @@ Every stem also has its own level, mute and solo.
 You need a Mac with Apple silicon, macOS 26, Xcode 26 with the Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`) and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 
 ```sh
-git clone https://github.com/mattfalconer/prism
+git clone https://github.com/CreatechStudio/prism
 cd prism/Prism
 xcodegen generate
 open Prism.xcodeproj
 ```
 
-Choose your own team under Signing & Capabilities (or set `DEVELOPMENT_TEAM` in `project.yml`), then run. The first time Prism listens to an app, macOS asks for permission to capture its audio.
+Then run: no Apple Developer account is needed. The first time Prism listens to an app, macOS asks for permission to capture its audio.
 
 `Packages/StemSeparation` is a standalone Swift package. Its tests that need the model read file paths from environment variables; see the top of `StemSeparationTests.swift`.
 
@@ -52,4 +62,4 @@ Choose your own team under Signing & Capabilities (or set `DEVELOPMENT_TEAM` in 
 
 Prism is free software under the GNU General Public License v3.0; see [`LICENSE`](LICENSE). Credits for the code it builds on are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-The website lives in `docs/` and is served at [prism.mattfalconer.com](https://prism.mattfalconer.com).
+The original website lives in `docs/` and is served at [prism.mattfalconer.com](https://prism.mattfalconer.com).

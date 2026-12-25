@@ -35,6 +35,8 @@ final class NowPlaying {
         }
     }
     var onEvent: ((Event) -> Void)?
+    /// A song started (or Prism found one already playing), this many seconds in.
+    var onSong: ((Track, Double) -> Void)?
 
     private var position: Double?
     private var positionStamp = Date()
@@ -56,7 +58,13 @@ final class NowPlaying {
 
     var supportsTransport: Bool { bundleID == Self.spotify || bundleID == Self.music }
 
-    private func predictedPosition(at date: Date = Date()) -> Double? {
+    /// Shows a local file's details, or clears them (nil).
+    func show(file track: Track?) {
+        guard !supportsTransport else { return }
+        self.track = track
+    }
+
+    func predictedPosition(at date: Date = Date()) -> Double? {
         guard let position else { return nil }
         return isPlaying ? position + date.timeIntervalSince(positionStamp) : position
     }
@@ -87,6 +95,7 @@ final class NowPlaying {
         let newPosition = info["Playback Position"] as? Double
             ?? (app == Self.music ? (previous?.id == id ? expected : 0) : nil)
         let duration = previous?.duration
+        var startsSong = previous?.id != id
 
         if let previous, previous.id != id {
             // A new track. If the last one was nearly over it's a natural segue, and the tail still in
@@ -101,6 +110,7 @@ final class NowPlaying {
             let looped = newPosition < 3 && duration.map { expected > $0 - 15 } == true
             prismLog.notice("\(looped ? "loop" : "seek", privacy: .public) \(expected) → \(newPosition)")
             if !looped { onEvent?(.jumped) }
+            startsSong = newPosition < 2
         }
 
         if nowPlaying != isPlaying || previous?.id != id {
@@ -121,6 +131,7 @@ final class NowPlaying {
         track = Track(id: id, title: info["Name"] as? String ?? "", artist: info["Artist"] as? String ?? "",
                       album: info["Album"] as? String ?? "", duration: durationMs.map { $0 / 1000 },
                       artwork: artworkCache[id] ?? (previous?.id == id ? previous?.artwork : nil))
+        if startsSong, let track { onSong?(track, newPosition ?? 0) }
         if app == Self.spotify, track?.artwork == nil { fetchSpotifyArtwork(id) }
     }
 

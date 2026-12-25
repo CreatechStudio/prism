@@ -8,10 +8,16 @@ struct AudioSource: Identifiable, Hashable {
     let target: TapTarget
     /// The app whose icon and notifications represent this source.
     let bundleID: String?
+    /// Set for a local audio file, which Prism plays itself instead of tapping an app.
+    var file: URL?
 
     static let spotify = AudioSource(id: NowPlaying.spotify, name: "Spotify", target: .apps([NowPlaying.spotify]),
                                      bundleID: NowPlaying.spotify)
     static let system = AudioSource(id: "system", name: "All Mac Audio", target: .system, bundleID: nil)
+
+    static func file(_ url: URL) -> AudioSource {
+        AudioSource(id: url.path, name: url.deletingPathExtension().lastPathComponent, target: .pids([]), bundleID: nil, file: url)
+    }
 
     static func app(bundleID: String, name: String) -> AudioSource {
         // Safari and other WebKit apps play through the shared WebKit GPU process.
@@ -22,6 +28,7 @@ struct AudioSource: Identifiable, Hashable {
     }
 
     var icon: NSImage? {
+        if let file { return NSWorkspace.shared.icon(forFile: file.path) }
         guard let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
         return NSWorkspace.shared.icon(forFile: url.path)
     }

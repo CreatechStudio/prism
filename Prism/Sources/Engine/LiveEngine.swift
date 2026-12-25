@@ -11,12 +11,17 @@ import os
 ///
 /// Every stem reaches the output ring separately, so gains, mutes and presets act at the speaker
 /// end and are heard instantly, whatever the separation latency.
+///
+/// With a file instead of a tap, the worker reads ahead from the file and there is no input ring.
 nonisolated final class LiveEngine: @unchecked Sendable {
     /// Gain slots: one per model stem (model order), then the dry mix.
     let stemNames: [String]
     var slotCount: Int { stemNames.count + 1 }
 
-    private let tap: ProcessTap
+    private let tap: any AudioIO
+    private let file: FileStream?
+    /// Saves what a tap plays, song by song (files are saved separately, faster than they play).
+    let recorder: SongRecorder?
     private let separator: ChunkSeparator
     private let inputRing: RingBuffer
     private let outputRing: RingBuffer
@@ -35,6 +40,10 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private let planRequest = Mutex<StreamingPlan?>(nil)
     private let running = Atomic<Bool>(true)
     private let gpuFailed = Atomic<Bool>(false)
+    // Files only: where to play from, and how the output ring's frames map to the file.
+    private let seekRequest = Mutex<Double?>(nil)
+    private let playedFrom = Mutex<(seconds: Double, frame: Int)>((0, 0))
+    private let fileRead = Atomic<Bool>(false)
     /// Wakes the worker early for a flush, a mode change or stop.
     private let wake = DispatchSemaphore(value: 0)
 
@@ -82,8 +91,10 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     var recording: RingBuffer?
     var silenceOutput = false
 
-    init(tap: ProcessTap, separator: ChunkSeparator, plan: StreamingPlan) {
+    init(tap: any AudioIO, file: FileStream? = nil, separator: ChunkSeparator, plan: StreamingPlan, recorder: SongRecorder? = nil) {
         self.tap = tap
+        self.file = file
+        self.recorder = recorder
         self.separator = separator
         stemNames = separator.config.instruments
         rate = tap.sampleRate
@@ -126,7 +137,10 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         // The worker holds the engine until it has finished its last chunk, so stopping never waits on
         // the GPU and the engine can be let go straight away. (The separator lets one chunk run at a time.)
         let retained = Unmanaged.passRetained(self)
-        let thread = Thread { retained.takeRetainedValue().work(plan: plan) }
+        let thread = Thread {
+            let engine = retained.takeRetainedValue()
+            if let file = engine.file { engine.work(file: file) } else { engine.work(plan: plan) }
+        }
         thread.name = "Prism separation"
         thread.qualityOfService = .userInteractive
         thread.start()
@@ -150,6 +164,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         tap.stop()
         running.store(false, ordering: .releasing)
         wake.signal()
+        recorder?.finish()
     }
 
     /// True once several chunks in a row have failed on the GPU.
@@ -163,6 +178,28 @@ nonisolated final class LiveEngine: @unchecked Sendable {
 
     /// Drops everything in flight (a new track or a seek).
     func flush() { flushRequests.add(1, ordering: .releasing); wake.signal() }
+
+    /// The player moved to `song`, which is now `position` seconds in.
+    func mark(_ song: Song, position: Double) {
+        // A fresh song's first moments have already come in by the time the player says so.
+        let early = position < 2 ? position : 0
+        recorder?.mark(song, position: position - early, frame: inputRing.writePosition - Int(early * rate))
+    }
+
+    /// Files only: plays on from `seconds`.
+    func seek(to seconds: Double) { seekRequest.withLock { $0 = seconds }; wake.signal() }
+
+    /// Files only: seconds into the file at the speakers.
+    var filePosition: Double {
+        if let target = seekRequest.withLock({ $0 }) { return target }
+        let from = playedFrom.withLock { $0 }
+        return from.seconds + Double(max(0, outputRing.writePosition - outputRing.available - from.frame)) / rate
+    }
+
+    /// Files only: the whole file has been played.
+    var fileEnded: Bool {
+        fileRead.load(ordering: .acquiring) && outputRing.available == 0 && seekRequest.withLock { $0 } == nil
+    }
 
     func setPlan(_ plan: StreamingPlan) { planRequest.withLock { $0 = plan }; wake.signal() }
 
@@ -244,15 +281,21 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         let clock = ContinuousClock()
         var idleSince = clock.now
         var resampleIn = 0.0
+        var quiet = true
 
         var failedInARow = 0
         var restarted = true
+        // Where the separator's stream began in the input, and how much of it has come out (44.1 kHz).
+        var streamStart = 0, streamed = 0
         func restart() {
             restarted = true
+            recorder?.interrupt()
             streaming.reset()
             toModel?.reset()
             fromModel?.reset()
             inputRing.consume(inputRing.available)
+            streamStart = inputRing.writePosition - inputRing.available
+            streamed = 0
             discardTarget.store(outputRing.writePosition, ordering: .releasing)
         }
 
@@ -278,6 +321,10 @@ nonisolated final class LiveEngine: @unchecked Sendable {
                 resampleIn += (clock.now - resampleStarted).seconds
             }
             guard streaming.canProcess else {
+                if !inputActive.load(ordering: .relaxed), !quiet {
+                    quiet = true
+                    recorder?.soundEnded()
+                }
                 if clock.now - idleSince > .seconds(20) {
                     separator.releaseCache()
                     idleSince = clock.now
@@ -300,6 +347,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             if separator.failures != failuresBefore {
                 failedInARow += 1
                 if failedInARow >= 3 { gpuFailed.store(true, ordering: .relaxed) }
+                recorder?.interrupt()
             } else {
                 failedInARow = 0
             }
@@ -309,6 +357,9 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             idleSince = clock.now
             // A flush that arrived mid-chunk makes this block stale.
             guard flushRequests.load(ordering: .acquiring) == flushes else { signposter.endInterval("chunk", signpost); continue }
+            quiet = false
+            recorder?.append(block, frame: streamStart + Int(Double(streamed) * rate / StreamingSeparator.sampleRate))
+            streamed += block[0].count
             let outStarted = clock.now
             let resampled = fromModel?.process(block) ?? block
             let resampleOut = (clock.now - outStarted).seconds
@@ -331,6 +382,38 @@ nonisolated final class LiveEngine: @unchecked Sendable {
                 records.append(record)
                 if records.count > 600 { records.removeFirst(records.count - 600) }
             }
+        }
+    }
+
+    /// The worker for a file: keeps a few seconds separated ahead of the speakers, so a busy GPU isn't heard.
+    private func work(file: FileStream) {
+        let clock = ContinuousClock()
+        let ahead = Int(rate * 8)
+        var failedInARow = 0
+        while running.load(ordering: .acquiring) {
+            if let target = seekRequest.withLock({ $0 }) {
+                file.seek(to: target)
+                fileRead.store(false, ordering: .releasing)
+                let end = outputRing.writePosition
+                discardTarget.store(end, ordering: .releasing)
+                playedFrom.withLock { $0 = (target, end) }
+                seekRequest.withLock { if $0 == target { $0 = nil } }
+            }
+            guard !fileRead.load(ordering: .relaxed), outputRing.available < ahead else {
+                _ = wake.wait(timeout: .now() + 0.5)
+                continue
+            }
+            let started = clock.now
+            // A file that can't be read any further ends there.
+            guard let block = try? file.next() else {
+                fileRead.store(true, ordering: .releasing)
+                continue
+            }
+            chunkMilliseconds.store(Int((clock.now - started).seconds * 1000), ordering: .relaxed)
+            failedInARow = file.failed ? failedInARow + 1 : 0
+            if failedInARow >= 3 { gpuFailed.store(true, ordering: .relaxed) }
+            // A seek that arrived mid-chunk makes this block stale.
+            if seekRequest.withLock({ $0 }) == nil { outputRing.write(block) }
         }
     }
 
@@ -359,7 +442,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             if Double(nanos) > Double(frames) / rate * 1e9 { lateCallbacks.add(1, ordering: .relaxed) }
             callbackFrames.store(frames, ordering: .relaxed)
         }
-        feed(input: input, stride: stride, frames: frames)
+        if file == nil { feed(input: input, stride: stride, frames: frames) }
         mix(frames: frames)
         if let recording {
             for i in 0..<frames { scratch[2 * i] = mixLeft[i]; scratch[2 * i + 1] = mixRight[i] }
@@ -425,6 +508,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     /// times vary several-fold, so the headroom is half a step to start with and grows by a quarter
     /// step with each underrun. Past a whole step it can't help: the model is simply too slow.
     private var primingMargin: Int {
+        if file != nil { return 0 }   // read ahead, not in real time
         let step = planStep.load(ordering: .relaxed)
         return min(max(Int(rate * 0.25), step / 2) + marginBump, step)
     }
@@ -492,7 +576,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
 
         if count < frames {
             outputState = .buffering
-            if silentRun == 0 {
+            if silentRun == 0 && !fileRead.load(ordering: .relaxed) {
                 // Starved while the source is still playing: the model fell behind. Buffer a bit more.
                 underrunCount.add(1, ordering: .relaxed)
                 marginBump += planStep.load(ordering: .relaxed) / 4

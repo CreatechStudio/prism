@@ -15,6 +15,7 @@ struct PrismPanel: View {
                     .transition(.opacity)
             } else {
                 NowPlayingHeader(model: model)
+                if model.source.file != nil { FileScrubber(model: model) }
                 if case .failed(let message) = model.status {
                     Notice(symbol: "exclamationmark.triangle.fill", tint: .orange, text: message)
                 } else if model.permissionProblem {
@@ -78,6 +79,7 @@ private struct NowPlayingHeader: View {
 
     private var subtitle: String {
         if let track = model.nowPlaying.track, !track.artist.isEmpty { return track.artist }
+        if model.source.file != nil { return "Audio file" }
         if model.source.target == .system { return "Everything this Mac plays" }
         // Only Spotify and Music say what they're playing; for other apps Prism can't tell.
         return model.nowPlaying.supportsTransport ? "Nothing playing" : "Everything \(model.source.name) plays"
@@ -145,6 +147,8 @@ private struct SourceMenu: View {
             Toggle(isOn: Binding(get: { model.source == .system }, set: { _ in model.select(.system) })) {
                 Label("All Mac Audio", systemImage: "macbook")
             }
+            Divider()
+            Button("Open Audio File…", systemImage: "folder") { model.chooseFile() }
         } label: {
             HStack(spacing: 3) {
                 Text("from \(model.source.name)")
@@ -158,6 +162,35 @@ private struct SourceMenu: View {
         .fixedSize()
         .promoAnchor("source")
     }
+}
+
+/// Where a local file has got to; drag to move.
+private struct FileScrubber: View {
+    let model: PrismModel
+    /// Follows the drag, and seeks when it's let go.
+    @State private var dragged: Double?
+
+    var body: some View {
+        let position = dragged ?? model.filePosition
+        HStack(spacing: 8) {
+            Text(time(position))
+            Slider(value: Binding(get: { min(position, model.fileDuration) }, set: { dragged = $0 }),
+                   in: 0...max(model.fileDuration, 1)) { editing in
+                if !editing, let target = dragged {
+                    model.seekFile(to: target)
+                    dragged = nil
+                }
+            }
+            .controlSize(.mini)
+            .tint(Palette.accent)
+            .accessibilityLabel("Position")
+            Text(time(model.fileDuration))
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.secondary)
+    }
+
+    private func time(_ seconds: Double) -> String { Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)) }
 }
 
 // MARK: - Presets
@@ -342,8 +375,19 @@ private struct Footer: View {
                     TransportButton(symbol: "forward.fill", label: "Next Track") { model.nowPlaying.send("next track") }
                 }
             }
+            if model.source.file != nil && !model.showsSetup {
+                HStack(spacing: 2) {
+                    TransportButton(symbol: "backward.fill", label: "Back to Start") { model.seekFile(to: 0) }
+                    TransportButton(symbol: model.filePlaying ? "pause.fill" : "play.fill",
+                                    label: model.filePlaying ? "Pause" : "Play", large: true) { model.toggleFilePlaying() }
+                        .keyboardShortcut(.space, modifiers: [])
+                }
+            }
             Spacer()
-            if !model.showsSetup { StatusLabel(model: model) }   // the setup page says it all
+            if !model.showsSetup {   // the setup page says it all
+                StatusLabel(model: model)
+                SaveButton(model: model)
+            }
             Menu {
                 Picker("Latency", selection: $model.mode) {
                     ForEach(LatencyMode.allCases) { mode in
@@ -441,6 +485,9 @@ private struct StatusLabel: View {
         case .waiting(let message): return message
         case .failed: return "Couldn't start"
         case .live:
+            if model.source.file != nil {
+                return !model.filePlaying ? "Paused" : model.stats?.playing == true ? "Playing" : "Separating…"
+            }
             guard let stats = model.stats else { return "Listening" }
             if model.nowPlaying.supportsTransport && !model.nowPlaying.isPlaying { return "Paused · \(model.mode.title)" }
             if !stats.playing { return stats.receivingAudio ? "Separating…" : "Listening" }

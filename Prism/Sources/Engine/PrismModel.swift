@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import CoreAudio
 import MLX
 import ServiceManagement
@@ -26,7 +27,7 @@ struct Stem: Identifiable, Equatable {
     ]
 }
 
-enum Preset: String, CaseIterable, Identifiable {
+nonisolated enum Preset: String, CaseIterable, Identifiable {
     case original, instrumental, karaoke, acappella, rhythm
     var id: Self { self }
 
@@ -49,10 +50,21 @@ enum Preset: String, CaseIterable, Identifiable {
         case .rhythm: "metronome"
         }
     }
+
+    /// How loud a stem is in a saved copy, matching what `PrismModel.configured` sets for listening.
+    func gain(of stem: String) -> Float {
+        switch self {
+        case .original: 1
+        case .instrumental: stem == "vocals" ? 0 : 1
+        case .karaoke: stem == "vocals" ? 0.16 : 1
+        case .acappella: stem == "vocals" ? 1 : 0
+        case .rhythm: ["drums", "bass"].contains(stem) ? 1 : 0
+        }
+    }
 }
 
 /// How far behind real time Prism plays, traded against how much the model hears before deciding.
-enum LatencyMode: String, CaseIterable, Identifiable {
+nonisolated enum LatencyMode: String, CaseIterable, Identifiable {
     case responsive, balanced, studio
     var id: Self { self }
 
@@ -126,6 +138,7 @@ final class PrismModel {
     var mode: LatencyMode = LatencyMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .balanced {
         didSet {
             UserDefaults.standard.set(mode.rawValue, forKey: "mode")
+            guard source.file == nil else { return }   // files always play at their best
             engine?.setPlan(mode.plan)
             if engine != nil { perf.event("mode", "\(mode.title): \(mode.plan)") }
         }
@@ -154,6 +167,7 @@ final class PrismModel {
         }
         nowPlaying.bundleID = source.bundleID
         nowPlaying.onEvent = { [weak self] event in self?.handle(event) }
+        nowPlaying.onSong = { [weak self] track, position in self?.engine?.mark(Song(track), position: position) }
         nowPlaying.refresh()
         refreshSources()
     }
@@ -251,11 +265,129 @@ final class PrismModel {
     func select(_ newSource: AudioSource) {
         guard newSource != source else { return }
         source = newSource
-        UserDefaults.standard.set(newSource.id, forKey: "source")
         nowPlaying.bundleID = newSource.bundleID
+        nowPlaying.show(file: nil)
+        filePosition = 0
+        filePlaying = newSource.file != nil
+        if newSource.file == nil { UserDefaults.standard.set(newSource.id, forKey: "source") }
         nowPlaying.refresh()
         if isOn { rebuild() }
     }
+
+    // MARK: Local files
+
+    /// Seconds, for the scrubber.
+    private(set) var filePosition = 0.0
+    private(set) var filePlaying = false
+    var fileDuration: Double { nowPlaying.track?.duration ?? 0 }
+
+    func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio]
+        panel.message = "Choose a song to split"
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        open(url)
+    }
+
+    /// Plays a file through Prism, turning it on if it's off.
+    func open(_ url: URL) {
+        let file = AudioSource.file(url)
+        select(file)
+        refreshSources()
+        if !isOn || isFailed { turnOn() }
+        Task {
+            let asset = AVURLAsset(url: url)
+            let metadata = (try? await asset.load(.commonMetadata)) ?? []
+            func text(_ id: AVMetadataIdentifier) async -> String? {
+                let item = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: id).first
+                return (try? await item?.load(.stringValue)).flatMap { $0.isEmpty ? nil : $0 }
+            }
+            let title = await text(.commonIdentifierTitle) ?? file.name
+            let artist = await text(.commonIdentifierArtist) ?? ""
+            let duration = (try? await asset.load(.duration))?.seconds
+            guard source == file else { return }
+            nowPlaying.show(file: .init(id: file.id, title: title, artist: artist, album: "", duration: duration))
+        }
+    }
+
+    func toggleFilePlaying() {
+        if !filePlaying, fileDuration > 0, filePosition >= fileDuration - 0.1 { seekFile(to: 0) }
+        filePlaying.toggle()
+        engine?.setHold(!filePlaying)
+    }
+
+    func seekFile(to seconds: Double) {
+        filePosition = seconds
+        engine?.seek(to: seconds)
+    }
+
+    // MARK: Saving
+
+    /// Which versions to save; none means saving is off.
+    var saveVersions = Set((UserDefaults.standard.stringArray(forKey: "saveVersions") ?? []).compactMap(Preset.init(rawValue:))) {
+        didSet {
+            UserDefaults.standard.set(saveVersions.map(\.rawValue), forKey: "saveVersions")
+            engine?.recorder?.update(saveSettings)
+        }
+    }
+    var saveFolder = UserDefaults.standard.string(forKey: "saveFolder").map { URL(fileURLWithPath: $0, isDirectory: true) }
+        ?? URL.musicDirectory.appendingPathComponent("Prism", isDirectory: true) {
+        didSet {
+            UserDefaults.standard.set(saveFolder.path, forKey: "saveFolder")
+            engine?.recorder?.update(saveSettings)
+        }
+    }
+    private var saveSettings: SongRecorder.Settings { .init(versions: saveVersions, folder: saveFolder) }
+    private(set) var saveStatus = SongRecorder.Status.waiting
+    /// How far a local file's save has got, 0…1; nil when none is running.
+    private(set) var fileSaveProgress: Double?
+    private var fileSave: Task<Void, Never>?
+    var canSaveFile: Bool { source.file != nil && nowPlaying.track != nil && separator != nil && !saveVersions.isEmpty }
+
+    /// Separates the whole file and saves the chosen versions, much faster than playing it.
+    func saveFile() {
+        guard canSaveFile, fileSave == nil, let url = source.file, let track = nowPlaying.track, let separator else { return }
+        let song = Song(track), settings = saveSettings
+        let versions = settings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: settings.folder).path) }
+        guard !versions.isEmpty else { saveStatus = .alreadySaved(song.title); return }
+        fileSaveProgress = 0
+        fileSave = Task {
+            do {
+                try await Self.export(url, as: song, versions: Array(versions), to: settings.folder, with: separator) { fraction in
+                    Task { @MainActor in if self.fileSaveProgress != nil { self.fileSaveProgress = fraction } }
+                }
+                saveStatus = .saved(song.title)
+            } catch {
+                saveStatus = error is CancellationError ? .waiting : .failed(error.localizedDescription)
+            }
+            fileSaveProgress = nil
+            fileSave = nil
+        }
+    }
+
+    func cancelFileSave() { fileSave?.cancel() }
+
+    @concurrent nonisolated static func export(_ url: URL, as song: Song, versions: [Preset], to folder: URL, with separator: ChunkSeparator,
+                                               progress: @Sendable (Double) -> Void) async throws {
+        let stream = FileStream(reader: try AudioFileReader(url), separator: separator)
+        let writer = try MixWriter(versions, stems: separator.config.instruments)
+        while let block = try stream.next() {
+            if stream.failed { throw SeparationFailed() }
+            try writer.write(block, range: 0 ..< block[0].count)
+            progress(min(1, writer.seconds / stream.duration))
+            // Throws once cancelled; the pause also lets live playback have the GPU in between.
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try writer.save(as: song, in: folder)
+    }
+
+    private struct SeparationFailed: LocalizedError {
+        var errorDescription: String? { "The GPU reported an error, so the file wasn't saved. Try again." }
+    }
+
+    /// Quitting: keep a recording that's under way.
+    func finishSaving() { engine?.recorder?.finish() }
 
     // MARK: On / off
 
@@ -442,6 +574,11 @@ final class PrismModel {
         rateListener = nil
         permissionProblem = false
         silentSince = nil
+        saveStatus = .waiting
+        if let file = source.file {
+            play(file, with: separator)
+            return
+        }
         let processes = ProcessTap.processes(for: source.target)
         tappedProcesses = processes
         if source.target != .system && processes.isEmpty {
@@ -450,8 +587,13 @@ final class PrismModel {
         }
         do {
             let tap = try ProcessTap(target: source.target, processes: processes)
-            let engine = LiveEngine(tap: tap, separator: separator, plan: mode.plan)
+            let recorder = SongRecorder(settings: saveSettings, stems: separator.config.instruments, rate: tap.sampleRate,
+                                        untitledName: nowPlaying.supportsTransport ? nil : source.name) { [weak self] status in
+                Task { @MainActor in self?.saveStatus = status }
+            }
+            let engine = LiveEngine(tap: tap, separator: separator, plan: mode.plan, recorder: recorder)
             self.engine = engine
+            if let track = nowPlaying.track { engine.mark(Song(track), position: nowPlaying.predictedPosition() ?? .infinity) }
             engine.silenceOutput = debugSilent
             MeterHub.shared.engine = engine
             applyGains()
@@ -463,6 +605,27 @@ final class PrismModel {
             status = .live
             perf.begin(mode: mode, engine: engine, source: source.name)
             perf.event("start", "\(source.name) → \(engine.outputDeviceName) at \(Int(engine.sampleRate)) Hz")
+        } catch {
+            engine = nil
+            settingUp = false
+            status = .failed(error.localizedDescription)
+        }
+    }
+
+    private func play(_ file: URL, with separator: ChunkSeparator) {
+        do {
+            let stream = FileStream(reader: try AudioFileReader(file), separator: separator)
+            let engine = LiveEngine(tap: SpeakerOutput(), file: stream, separator: separator, plan: LatencyMode.studio.plan)
+            self.engine = engine
+            MeterHub.shared.engine = engine
+            applyGains()
+            if filePosition > 0 { engine.seek(to: filePosition) }
+            engine.setHold(!filePlaying)
+            try engine.start()
+            rateListener = AudioObjects.listen(engine.outputDeviceID, kAudioDevicePropertyNominalSampleRate) { [weak self] in
+                MainActor.assumeIsolated { self?.rebuild() }
+            }
+            status = .live
         } catch {
             engine = nil
             settingUp = false
@@ -490,7 +653,16 @@ final class PrismModel {
             return
         }
         let latest = engine.stats
-        perf.tick(engine: engine, stats: latest, mode: mode)
+        if source.file == nil {
+            perf.tick(engine: engine, stats: latest, mode: mode)
+        } else if filePlaying {
+            filePosition = engine.filePosition
+            if engine.fileEnded {
+                filePlaying = false
+                filePosition = fileDuration
+                engine.setHold(true)
+            }
+        }
         if stats?.latency.rounded(toPlaces: 1) != latest.latency.rounded(toPlaces: 1) || stats?.playing != latest.playing
             || stats?.receivingAudio != latest.receivingAudio || stats?.chunkMilliseconds != latest.chunkMilliseconds
             || stats?.underruns != latest.underruns {
@@ -517,6 +689,10 @@ final class PrismModel {
             try? newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
         }
     }
+}
+
+extension Song {
+    init(_ track: NowPlaying.Track) { self.init(title: track.title, artist: track.artist, duration: track.duration) }
 }
 
 extension Double {
