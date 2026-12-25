@@ -836,6 +836,13 @@ final class PrismModel {
         return processes.contains(where: AudioObjects.isRunningOutput)
     }
 
+    // MARK: Windows
+
+    /// The IDs of the windows that are open, minimized ones included. The menu bar panel isn't one.
+    var openWindows: Set<String> = []
+    /// Any window that opens at launch is open by now. Launched in the background, Prism may open none.
+    var hasLaunched = false
+
     // MARK: Launch at login
 
     /// macOS keeps this, not Prism, so SwiftUI has to be told when it changes or the menu keeps its old tick.

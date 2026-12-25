@@ -35,6 +35,7 @@ Prism never replaces a file it has already saved.
 - Prism works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, any other app you pick with Choose App… in the source menu, or every sound your Mac makes with All Mac Audio.
 - It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. It checks for updates once a day.
 - It plays a few seconds behind the original: about 3 seconds (Responsive), 5 (Balanced) or 8 (Studio).
+- Closing the window leaves Prism playing from the menu bar. To clear it from the Dock as well, turn on Hide Dock Icon When Window Is Closed in the ⋯ menu; Open Window in the same menu brings both back.
 
 ## How it works
 

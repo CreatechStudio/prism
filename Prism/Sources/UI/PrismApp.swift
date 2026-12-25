@@ -4,11 +4,19 @@ struct PrismApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppDelegate.model
     @AppStorage("showsMenuBarIcon") private var showsMenuBarIcon = true
+    @AppStorage("hidesDockIcon") private var hidesDockIcon = false
+
+    /// The Dock icon only goes while the menu bar icon is there, so there's always a way back in.
+    private var showsDockIcon: Bool {
+        !hidesDockIcon || !showsMenuBarIcon || !model.openWindows.isEmpty || !model.hasLaunched
+    }
 
     var body: some Scene {
         // A real window first: the menu bar icon is a shortcut, never the only way in.
         Window("Prism", id: "main") {
             PrismPanel(model: model)
+                .onAppear { model.openWindows.insert("main") }
+                .onDisappear { model.openWindows.remove("main") }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
@@ -23,6 +31,8 @@ struct PrismApp: App {
 
         Window("Performance", id: "performance") {
             PerformanceView(model: model)
+                .onAppear { model.openWindows.insert("performance") }
+                .onDisappear { model.openWindows.remove("performance") }
         }
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
@@ -35,6 +45,7 @@ struct PrismApp: App {
                 .accessibilityLabel("Prism")
         }
         .menuBarExtraStyle(.window)
+        .onChange(of: showsDockIcon) { NSApp.setActivationPolicy(showsDockIcon ? .regular : .accessory) }
     }
 }
 
@@ -50,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        Self.model.hasLaunched = true
         Updater.shared.start()
         let arguments = ProcessInfo.processInfo.arguments
         if let i = arguments.firstIndex(of: "--tap-pid"), let pid = pid_t(arguments[i + 1]) { Self.model.debugTap(pid: pid) }

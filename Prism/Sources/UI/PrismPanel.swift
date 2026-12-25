@@ -475,7 +475,9 @@ private struct RowButton: View {
 private struct Footer: View {
     @Bindable var model: PrismModel
     @AppStorage("showsMenuBarIcon") private var showsMenuBarIcon = true
+    @AppStorage("hidesDockIcon") private var hidesDockIcon = false
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         HStack(spacing: 10) {
@@ -511,6 +513,13 @@ private struct Footer: View {
                 }
                 .pickerStyle(.inline)
                 Divider()
+                if !model.openWindows.contains("main") {   // without a Dock icon, this is the way back to it
+                    Button("Open Window") {
+                        dismiss()   // the menu bar panel, which would stay on top of the window
+                        openWindow(id: "main")
+                        NSApp.activate()
+                    }
+                }
                 Button("Performance…") {
                     openWindow(id: "performance")
                     NSApp.activate()
@@ -520,6 +529,8 @@ private struct Footer: View {
                 Divider()
                 Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.launchesAtLogin = $0 }))
                 Toggle("Show in Menu Bar", isOn: $showsMenuBarIcon)
+                Toggle("Hide Dock Icon When Window Is Closed", isOn: $hidesDockIcon)
+                    .disabled(!showsMenuBarIcon)
                 Divider()
                 Button("Quit Prism") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: {
