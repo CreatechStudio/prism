@@ -154,8 +154,13 @@ final class PrismModel {
     private var listeners: [AudioListener] = []
     private var statsTimer: Timer?
     private var silentSince: Date?
+    /// Set once the tap has delivered any sound, which proves Prism is allowed to record it.
+    private var heardAudio = false
     /// Rebuilds the tap if the output device's sample rate changes under it (AirPods switching to a call).
     private var rateListener: AudioListener?
+    /// The output device and its rate when the engine was last built.
+    private var builtFor: (device: AudioObjectID, rate: Double) = (0, 0)
+    private var outputChange: Task<Void, Never>?
 
     var isOn: Bool { status != .off }
     var isFailed: Bool { if case .failed = status { true } else { false } }
@@ -538,6 +543,7 @@ final class PrismModel {
         tappedProcesses = []
         permissionProblem = false
         silentSince = nil
+        heardAudio = false
         status = .off
         UserDefaults.standard.set(false, forKey: "on")
         // Keep the model for a quick restart, but give its GPU buffers back.
@@ -550,14 +556,30 @@ final class PrismModel {
         let system = AudioObjectID(kAudioObjectSystemObject)
         listeners = [
             AudioObjects.listen(system, kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in
-                MainActor.assumeIsolated { self?.rebuild() }
+                MainActor.assumeIsolated { self?.outputChanged() }
             },
             AudioObjects.listen(system, kAudioHardwarePropertyProcessObjectList) { [weak self] in
                 MainActor.assumeIsolated { self?.processesChanged() }
             },
         ]
-        statsTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateStats() }
+        }
+        // Common modes: a scheduled timer stops while a fader is dragged or a menu is open.
+        RunLoop.main.add(timer, forMode: .common)
+        statsTimer = timer
+    }
+
+    /// Connecting AirPods and the like sends several notifications in a row. Wait for them to settle and
+    /// rebuild once, or not at all if nothing changed: a rebuild cuts off the song being saved.
+    private func outputChanged() {
+        outputChange?.cancel()
+        outputChange = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            let device = AudioObjects.defaultOutputDevice
+            if engine != nil, builtFor == (device, AudioObjects.sampleRate(device)) { return }
+            rebuild()
         }
     }
 
@@ -575,7 +597,10 @@ final class PrismModel {
         permissionProblem = false
         silentSince = nil
         saveStatus = .waiting
+        let device = AudioObjects.defaultOutputDevice
+        builtFor = (device, AudioObjects.sampleRate(device))
         if let file = source.file {
+            tappedProcesses = []
             play(file, with: separator)
             return
         }
@@ -600,7 +625,7 @@ final class PrismModel {
             if nowPlaying.supportsTransport { engine.setHold(!nowPlaying.isPlaying && nowPlaying.track != nil) }
             try engine.start()
             rateListener = AudioObjects.listen(engine.outputDeviceID, kAudioDevicePropertyNominalSampleRate) { [weak self] in
-                MainActor.assumeIsolated { self?.rebuild() }
+                MainActor.assumeIsolated { self?.outputChanged() }
             }
             status = .live
             perf.begin(mode: mode, engine: engine, source: source.name)
@@ -623,7 +648,7 @@ final class PrismModel {
             engine.setHold(!filePlaying)
             try engine.start()
             rateListener = AudioObjects.listen(engine.outputDeviceID, kAudioDevicePropertyNominalSampleRate) { [weak self] in
-                MainActor.assumeIsolated { self?.rebuild() }
+                MainActor.assumeIsolated { self?.outputChanged() }
             }
             status = .live
         } catch {
@@ -671,14 +696,25 @@ final class PrismModel {
             }
             stats = latest
         }
-        // The player says it's playing but the tap hears nothing: almost always the audio-capture permission.
-        if nowPlaying.supportsTransport, nowPlaying.isPlaying, !latest.receivingAudio {
+        // The source is playing but the tap has never heard anything: almost always the audio-capture
+        // permission, because without it Core Audio delivers silence instead of an error.
+        if latest.receivingAudio { heardAudio = true }
+        if !heardAudio, sourceIsPlaying {
             silentSince = silentSince ?? Date()
             permissionProblem = Date().timeIntervalSince(silentSince!) > 4
         } else {
             silentSince = nil
             permissionProblem = false
         }
+    }
+
+    private var sourceIsPlaying: Bool {
+        if source.file != nil { return false }   // Prism plays it itself, so there's nothing to hear
+        if nowPlaying.supportsTransport, nowPlaying.track != nil { return nowPlaying.isPlaying }
+        // Browsers and the rest don't say, but Core Audio knows which apps have their output running.
+        let processes = source.target == .system
+            ? AudioObjects.processes.filter { AudioObjects.pid(ofProcess: $0) != getpid() } : tappedProcesses
+        return processes.contains(where: AudioObjects.isRunningOutput)
     }
 
     // MARK: Launch at login

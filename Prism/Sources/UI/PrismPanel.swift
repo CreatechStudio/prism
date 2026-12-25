@@ -525,7 +525,7 @@ private struct PermissionNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "lock.fill", tint: .orange,
-                   text: "Prism can't hear the music yet. Allow it under Screen & System Audio Recording, then turn Prism off and on.")
+                   text: "Prism can't hear anything yet. If something is playing, allow Prism under Screen & System Audio Recording, then turn it off and on.")
             Button("Open Privacy Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
             }
