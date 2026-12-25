@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Prism 1.1.6</title>
+      <pubDate>Fri, 25 Dec 2026 23:21:40 GMT</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>1.1.6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.6 can stay out of the Dock while you use it from the menu bar.</p><ul><li>Hide Dock Icon When Window Is Closed, in the ⋯ menu, takes Prism out of the Dock whenever only its menu bar icon is in use. The Dock icon comes back when you open a window, or if you turn off Show in Menu Bar.</li><li>Open Window, in the same menu, brings the window back from the menu bar.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.6/Prism-1.1.6.zip" type="application/octet-stream" sparkle:edSignature="JIsN1iat47pkdYBfY1ibJBCSBEZAphANQ5S6RJGzdBEMXl+89fyfQ9fDOCQ1rUYtRoA1D5tdbeUTD6Sph7EkAg==" length="8139429"/>
+    </item>
+    <item>
       <title>Prism 1.1.5</title>
       <pubDate>Fri, 25 Dec 2026 22:49:27 GMT</pubDate>
       <sparkle:version>7</sparkle:version>
