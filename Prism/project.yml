@@ -11,11 +11,11 @@ settings:
     SWIFT_VERSION: "6.0"
     # MLX runs on Apple silicon only; an Intel Mac gets macOS's own "not supported on this Mac" message.
     ARCHS: arm64
-    MARKETING_VERSION: "1.1.1"
-    CURRENT_PROJECT_VERSION: "3"
-    DEVELOPMENT_TEAM: XNRZ2YX628
+    MARKETING_VERSION: "1.1.2"
+    CURRENT_PROJECT_VERSION: "4"
+    # No Apple Developer account: builds are signed to run locally, and scripts/release.sh signs releases.
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "Apple Development"
+    CODE_SIGN_IDENTITY: "-"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 packages:
@@ -56,9 +56,6 @@ targets:
       configs:
         Debug:
           SWIFT_OPTIMIZATION_LEVEL: "-O"
-        Release:
-          CODE_SIGN_IDENTITY: "Developer ID Application"
-          OTHER_CODE_SIGN_FLAGS: "--timestamp"
 
 schemes:
   Prism:
