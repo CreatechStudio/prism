@@ -4,11 +4,14 @@ import Foundation
 import Synchronization
 
 /// What a saved song is called.
-nonisolated struct Song: Sendable, Equatable {
+nonisolated struct Song: Sendable, Hashable {
     var title: String
     var artist = ""
     /// Seconds, if the player says.
     var duration: Double?
+
+    /// Players don't always report the same duration twice.
+    func isSame(as other: Song) -> Bool { title == other.title && artist == other.artist }
 
     private var folderName: String { Self.fileName(artist.isEmpty ? title : "\(artist) - \(title)") }
 
@@ -19,10 +22,10 @@ nonisolated struct Song: Sendable, Equatable {
     }
 
     /// Safe as one path component, and short enough (in bytes) with a version added.
-    private static func fileName(_ text: String) -> String {
+    static func fileName(_ text: String, maxBytes: Int = 200) -> String {
         var name = text.replacing(/[\/:\p{Cc}]/, with: "-").trimmingCharacters(in: .whitespaces)
         if name.hasPrefix(".") { name = "_" + name.dropFirst() }
-        while name.utf8.count > 200 { name.removeLast() }
+        while name.utf8.count > maxBytes { name.removeLast() }
         return name.isEmpty ? "Untitled" : name
     }
 }
@@ -53,7 +56,7 @@ nonisolated final class MixWriter {
 
     deinit { try? FileManager.default.removeItem(at: scratch) }
 
-    private func temporary(_ version: Preset) -> URL { scratch.appendingPathComponent("\(version.rawValue).m4a") }
+    private func temporary(_ version: Preset) -> URL { scratch.appendingPathComponent("\(version.id).m4a") }
 
     /// Stops writing any version that isn't in `versions`.
     func keep(only versions: Set<Preset>) { files = files.filter { versions.contains($0.key) } }
@@ -110,9 +113,26 @@ nonisolated final class SongRecorder: @unchecked Sendable {
         case failed(String)
     }
 
+    enum Scope: Sendable, Hashable {
+        case off, every
+        /// Only this song, or whichever is heard next; then saving stops.
+        case one(Song?)
+    }
+
     struct Settings: Sendable, Equatable {
+        var scope: Scope
         var versions: Set<Preset>
         var folder: URL
+
+        var isActive: Bool { scope != .off && !versions.isEmpty }
+
+        func wants(_ song: Song) -> Bool {
+            switch scope {
+            case .off: false
+            case .every: true
+            case .one(let only): only?.isSame(as: song) ?? true
+            }
+        }
     }
 
     private struct Mark {
@@ -143,17 +163,17 @@ nonisolated final class SongRecorder: @unchecked Sendable {
         self.rate = rate
         self.untitledName = untitledName
         self.report = report
-        active = Atomic(!settings.versions.isEmpty)
+        active = Atomic(settings.isActive)
     }
 
-    /// Versions taken away stop at once; ones added start with the next song.
+    /// Versions and songs no longer wanted stop at once; versions added start with the next song.
     func update(_ settings: Settings) {
-        active.store(!settings.versions.isEmpty, ordering: .relaxed)
+        active.store(settings.isActive, ordering: .relaxed)
         queue.async { [self] in
             self.settings = settings
             guard let take else { return }
             take.writer.keep(only: settings.versions)
-            if take.writer.isEmpty { drop() }
+            if take.writer.isEmpty || !settings.wants(take.song) { drop() }
         }
     }
 
@@ -216,9 +236,9 @@ nonisolated final class SongRecorder: @unchecked Sendable {
     // MARK: On the queue
 
     private func begin(_ song: Song, from position: Double) {
-        guard !settings.versions.isEmpty else { return }
+        guard settings.isActive else { return }
         // Joined partway through, or Music stopped (it announces a song with no name).
-        guard position <= 1, !song.title.isEmpty else { return report(.waiting) }
+        guard position <= 1, !song.title.isEmpty, settings.wants(song) else { return report(.waiting) }
         let missing = settings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: settings.folder).path) }
         guard !missing.isEmpty else { return report(.alreadySaved(song.title)) }
         do {
@@ -254,6 +274,10 @@ nonisolated final class SongRecorder: @unchecked Sendable {
         take = nil
         do {
             try writer.save(as: song, in: settings.folder)
+            if case .one = settings.scope {
+                settings.scope = .off
+                active.store(false, ordering: .relaxed)
+            }
             report(.saved(song.title))
         } catch {
             report(.failed(error.localizedDescription))

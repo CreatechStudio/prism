@@ -4,7 +4,7 @@ import Foundation
 
 /// What to listen to.
 enum TapTarget: Hashable, Sendable {
-    /// Every process whose bundle ID starts with one of these (an app and its helpers).
+    /// Every process whose bundle ID starts with one of these, or that works for one of them (an app and its helpers).
     case apps([String])
     /// Everything the Mac plays except Prism itself.
     case system
@@ -40,8 +40,9 @@ nonisolated final class ProcessTap: @unchecked Sendable {
         }
         guard case .apps(let bundleIDs) = target else { return [] }
         return AudioObjects.processes.filter { process in
-            guard let id = AudioObjects.bundleID(ofProcess: process) else { return false }
-            return bundleIDs.contains { id == $0 || id.hasPrefix($0 + ".") }
+            if let id = AudioObjects.bundleID(ofProcess: process),
+               bundleIDs.contains(where: { id == $0 || id.hasPrefix($0 + ".") }) { return true }
+            return AudioObjects.responsibleBundleID(ofProcess: process).map(bundleIDs.contains) ?? false
         }
     }
 

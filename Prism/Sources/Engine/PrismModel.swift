@@ -27,39 +27,40 @@ struct Stem: Identifiable, Equatable {
     ]
 }
 
-nonisolated enum Preset: String, CaseIterable, Identifiable {
-    case original, instrumental, karaoke, acappella, rhythm
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .original: "Original"
-        case .instrumental: "Instrumental"
-        case .karaoke: "Karaoke"
-        case .acappella: "A Cappella"
-        case .rhythm: "Rhythm"
-        }
+/// A mix to listen to, or to save songs as: one of Prism's own, or one the user made with the faders.
+nonisolated struct Preset: Identifiable, Hashable, Codable, Sendable {
+    struct Fader: Hashable, Codable, Sendable {
+        var level = 1.0
+        var muted = false
+        var soloed = false
     }
 
-    var symbol: String {
-        switch self {
-        case .original: "waveform"
-        case .instrumental: "mic.slash"
-        case .karaoke: "music.microphone"
-        case .acappella: "person.wave.2"
-        case .rhythm: "metronome"
-        }
+    let id: String
+    let title: String
+    let symbol: String
+    /// By stem; one that isn't here is at unity.
+    let faders: [String: Fader]
+
+    static let original = Preset(id: "original", title: "Original", symbol: "waveform", faders: [:])
+    static let instrumental = Preset(id: "instrumental", title: "Instrumental", symbol: "mic.slash",
+                                     faders: ["vocals": Fader(muted: true)])
+    /// A faint guide vocal (−16 dB).
+    static let karaoke = Preset(id: "karaoke", title: "Karaoke", symbol: "music.microphone", faders: ["vocals": Fader(level: 0.4)])
+    static let acappella = Preset(id: "acappella", title: "A Cappella", symbol: "person.wave.2",
+                                  faders: muting(["drums", "bass", "guitar", "piano", "other"]))
+    static let rhythm = Preset(id: "rhythm", title: "Rhythm", symbol: "metronome",
+                               faders: muting(["vocals", "guitar", "piano", "other"]))
+    static let builtIn = [original, instrumental, karaoke, acappella, rhythm]
+
+    private static func muting(_ stems: [String]) -> [String: Fader] {
+        Dictionary(uniqueKeysWithValues: stems.map { ($0, Fader(muted: true)) })
     }
 
-    /// How loud a stem is in a saved copy, matching what `PrismModel.configured` sets for listening.
+    /// How loud a stem is in a saved copy, matching what `PrismModel.applyGains` sets for listening.
     func gain(of stem: String) -> Float {
-        switch self {
-        case .original: 1
-        case .instrumental: stem == "vocals" ? 0 : 1
-        case .karaoke: stem == "vocals" ? 0.16 : 1
-        case .acappella: stem == "vocals" ? 1 : 0
-        case .rhythm: ["drums", "bass"].contains(stem) ? 1 : 0
-        }
+        let fader = faders[stem] ?? Fader()
+        let audible = faders.values.contains(where: \.soloed) ? fader.soloed : !fader.muted
+        return audible ? Float(fader.level * fader.level) : 0
     }
 }
 
@@ -172,7 +173,12 @@ final class PrismModel {
         }
         nowPlaying.bundleID = source.bundleID
         nowPlaying.onEvent = { [weak self] event in self?.handle(event) }
-        nowPlaying.onSong = { [weak self] track, position in self?.engine?.mark(Song(track), position: position) }
+        nowPlaying.onSong = { [weak self] track, position in
+            guard let self else { return }
+            engine?.mark(Song(track), position: position)
+            if case .one(let song?) = saving, song.isSame(as: Song(track)), position < 2 { needsStartOver = false }
+            stopSavingIfMovedOn()
+        }
         nowPlaying.refresh()
         refreshSources()
     }
@@ -182,7 +188,7 @@ final class PrismModel {
     var activePreset: Preset? {
         if bypass { return .original }
         // Every stem at unity is the song: the Original tile lights up by itself.
-        return Preset.allCases.first { stems == configured($0) }
+        return presets.first { stems == configured($0) }
     }
 
     func apply(_ preset: Preset) {
@@ -200,15 +206,45 @@ final class PrismModel {
     private func configured(_ preset: Preset) -> [Stem] {
         Stem.catalogue.map { stem in
             var stem = stem
-            switch preset {
-            case .original: break
-            case .instrumental: stem.muted = stem.id == "vocals"
-            case .karaoke: if stem.id == "vocals" { stem.level = 0.4 }   // a faint guide vocal (−16 dB)
-            case .acappella: stem.muted = stem.id != "vocals"
-            case .rhythm: stem.muted = !["drums", "bass"].contains(stem.id)
-            }
+            let fader = preset.faders[stem.id] ?? Preset.Fader()
+            stem.level = fader.level
+            stem.muted = fader.muted
+            stem.soloed = fader.soloed
             return stem
         }
+    }
+
+    /// Mixes the user saved, oldest first.
+    private(set) var customPresets = UserDefaults.standard.data(forKey: "customPresets")
+        .flatMap { try? JSONDecoder().decode([Preset].self, from: $0) } ?? [] {
+        didSet {
+            UserDefaults.standard.set(try? JSONEncoder().encode(customPresets), forKey: "customPresets")
+            engine?.recorder?.update(saveSettings)
+        }
+    }
+    var presets: [Preset] { Preset.builtIn + customPresets }
+
+    /// The preset already called `name`, ignoring case (as file names do).
+    func preset(named name: String) -> Preset? {
+        presets.first { $0.title.caseInsensitiveCompare(Self.presetName(name)) == .orderedSame }
+    }
+
+    /// Presets name saved files, so their names have to work there.
+    private static func presetName(_ name: String) -> String { Song.fileName(name, maxBytes: 45) }
+
+    /// Keeps the faders as they are now. A preset of the user's with the same name is replaced.
+    func savePreset(named name: String) {
+        let existing = preset(named: name)
+        if let existing, Preset.builtIn.contains(existing) { return }
+        let faders = stems.map { ($0.id, Preset.Fader(level: $0.level, muted: $0.muted, soloed: $0.soloed)) }
+        let preset = Preset(id: existing?.id ?? UUID().uuidString, title: Self.presetName(name), symbol: "slider.horizontal.3",
+                            faders: Dictionary(uniqueKeysWithValues: faders))
+        if let i = customPresets.firstIndex(where: { $0.id == preset.id }) { customPresets[i] = preset } else { customPresets.append(preset) }
+    }
+
+    func deletePreset(_ preset: Preset) {
+        customPresets.removeAll { $0.id == preset.id }
+        saveVersions.remove(preset.id)
     }
 
     func toggleMute(_ id: String) {
@@ -269,6 +305,7 @@ final class PrismModel {
 
     func select(_ newSource: AudioSource) {
         guard newSource != source else { return }
+        if case .one(_?) = saving { save(.off) }   // that song belongs to the last source
         source = newSource
         nowPlaying.bundleID = newSource.bundleID
         nowPlaying.show(file: nil)
@@ -277,6 +314,21 @@ final class PrismModel {
         if newSource.file == nil { UserDefaults.standard.set(newSource.id, forKey: "source") }
         nowPlaying.refresh()
         if isOn { rebuild() }
+    }
+
+    /// Listens to any app on the Mac, and keeps it in the source menu.
+    func chooseApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.message = "Choose an app to split"
+        panel.prompt = "Choose"
+        NSApp.activate()
+        guard panel.runModal() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier,
+              id != Bundle.main.bundleIdentifier else { return }
+        AudioSource.remember(bundleID: id)
+        refreshSources()
+        if let chosen = sources.first(where: { $0.id == id }) { select(chosen) }
     }
 
     // MARK: Local files
@@ -298,6 +350,11 @@ final class PrismModel {
     /// Plays a file through Prism, turning it on if it's off.
     func open(_ url: URL) {
         let file = AudioSource.file(url)
+        if file == source {   // the same file again starts over
+            filePlaying = true
+            seekFile(to: 0)
+            engine?.setHold(false)
+        }
         select(file)
         refreshSources()
         if !isOn || isFailed { turnOn() }
@@ -329,10 +386,67 @@ final class PrismModel {
 
     // MARK: Saving
 
-    /// Which versions to save; none means saving is off.
-    var saveVersions = Set((UserDefaults.standard.stringArray(forKey: "saveVersions") ?? []).compactMap(Preset.init(rawValue:))) {
+    /// Which live songs to save. Not kept between launches: Prism asks each time.
+    private(set) var saving = SongRecorder.Scope.off
+    /// True from launch until the user has said whether to save songs.
+    private(set) var asksToSave = true
+    /// The one song to save was joined partway through, so it has to be played again from the start.
+    private(set) var needsStartOver = false
+
+    /// The song that's playing, for saving only that one; one with no song means the next to be heard.
+    var thisSong: SongRecorder.Scope {
+        .one(nowPlaying.supportsTransport ? nowPlaying.track.flatMap { $0.title.isEmpty ? nil : Song($0) } : nil)
+    }
+
+    func save(_ scope: SongRecorder.Scope) {
+        asksToSave = false
+        saving = scope
+        needsStartOver = false
+        if case .one(let song?) = scope {
+            if !saveVersions.isEmpty, missingVersions(of: song).isEmpty {
+                saving = .off
+                saveStatus = .alreadySaved(song.title)
+            } else {
+                needsStartOver = saveStatus != .saving(song.title)
+            }
+        }
+        engine?.recorder?.update(saveSettings)
+    }
+
+    /// Plays the current song again from the top, so that all of it can be saved.
+    func startOver() {
+        nowPlaying.send("set player position to 0")
+        nowPlaying.send("play")
+        nowPlaying.refresh()   // Music doesn't announce a seek
+    }
+
+    private func recorderReported(_ status: SongRecorder.Status) {
+        saveStatus = status
+        switch status {
+        case .saving: needsStartOver = false
+        case .saved(let title), .alreadySaved(let title):
+            if case .one(let song) = saving, song == nil || song?.title == title { save(.off) }
+        case .waiting: stopSavingIfMovedOn()
+        case .failed: break
+        }
+    }
+
+    /// The player left the one song to save before it was heard to the end.
+    private func stopSavingIfMovedOn() {
+        guard case .one(let song?) = saving, saveStatus != .saving(song.title), let track = nowPlaying.track,
+              !song.isSame(as: Song(track)) else { return }
+        save(.off)
+    }
+
+    private func missingVersions(of song: Song) -> Set<Preset> {
+        saveSettings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: saveFolder).path) }
+    }
+
+    /// The presets songs are saved as, by ID.
+    var saveVersions = Set(UserDefaults.standard.stringArray(forKey: "saveVersions").flatMap { $0.isEmpty ? nil : $0 }
+        ?? [Preset.instrumental.id]) {
         didSet {
-            UserDefaults.standard.set(saveVersions.map(\.rawValue), forKey: "saveVersions")
+            UserDefaults.standard.set(Array(saveVersions), forKey: "saveVersions")
             engine?.recorder?.update(saveSettings)
         }
     }
@@ -343,7 +457,9 @@ final class PrismModel {
             engine?.recorder?.update(saveSettings)
         }
     }
-    private var saveSettings: SongRecorder.Settings { .init(versions: saveVersions, folder: saveFolder) }
+    private var saveSettings: SongRecorder.Settings {
+        .init(scope: saving, versions: Set(presets.filter { saveVersions.contains($0.id) }), folder: saveFolder)
+    }
     private(set) var saveStatus = SongRecorder.Status.waiting
     /// How far a local file's save has got, 0…1; nil when none is running.
     private(set) var fileSaveProgress: Double?
@@ -354,7 +470,7 @@ final class PrismModel {
     func saveFile() {
         guard canSaveFile, fileSave == nil, let url = source.file, let track = nowPlaying.track, let separator else { return }
         let song = Song(track), settings = saveSettings
-        let versions = settings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: settings.folder).path) }
+        let versions = missingVersions(of: song)
         guard !versions.isEmpty else { saveStatus = .alreadySaved(song.title); return }
         fileSaveProgress = 0
         fileSave = Task {
@@ -466,12 +582,12 @@ final class PrismModel {
         case .preparing: install.step = .preparing; install.received = install.total; install.secondsLeft = nil
         case .downloading(let received, let total):
             if install.step != .downloading {
-                // Either a late update from the download that just finished, or the next copy starting over.
+                // Either a late update from the download that just finished, or a retry starting over.
                 guard received < install.received else { return }
                 install.step = .downloading
             }
             if received < install.received {
-                // Starting over (a retry or the next copy): the old speed no longer applies.
+                // Starting over (a retry): the old speed no longer applies.
                 install.secondsLeft = nil
                 lastSample = nil
                 bytesPerSecond = nil
@@ -597,6 +713,7 @@ final class PrismModel {
         permissionProblem = false
         silentSince = nil
         saveStatus = .waiting
+        if case .one(_?) = saving { needsStartOver = true }
         let device = AudioObjects.defaultOutputDevice
         builtFor = (device, AudioObjects.sampleRate(device))
         if let file = source.file {
@@ -614,7 +731,7 @@ final class PrismModel {
             let tap = try ProcessTap(target: source.target, processes: processes)
             let recorder = SongRecorder(settings: saveSettings, stems: separator.config.instruments, rate: tap.sampleRate,
                                         untitledName: nowPlaying.supportsTransport ? nil : source.name) { [weak self] status in
-                Task { @MainActor in self?.saveStatus = status }
+                Task { @MainActor in self?.recorderReported(status) }
             }
             let engine = LiveEngine(tap: tap, separator: separator, plan: mode.plan, recorder: recorder)
             self.engine = engine
@@ -665,7 +782,9 @@ final class PrismModel {
         switch event {
         case .paused: engine.setHold(true)
         case .resumed: engine.setHold(false)
-        case .jumped: engine.flush()
+        case .jumped:
+            engine.flush()
+            if case .one(_?) = saving { needsStartOver = true }
         }
     }
 

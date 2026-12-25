@@ -18,21 +18,21 @@ This is CreatechStudio's fork of [Matt Falconer's Prism](https://github.com/matt
 - **A Cappella:** only the vocals.
 - **Rhythm:** only the drums and bass.
 
-Every stem also has its own level, mute and solo.
+Every stem also has its own level, mute and solo. Save Mix keeps yours as a preset, for listening and for saving songs; Control-click it to delete it.
 
 ## Saving songs
 
-Click the save button at the bottom of the panel and tick any of the presets above. Songs go to `Music/Prism`, or a folder you choose, as Apple Lossless files in a folder per song.
+Each time it opens, Prism asks whether to save songs: every one, just this one, or none. To change that later, click the save button at the bottom of the panel, where you can also tick the presets to save, your own included. Songs go to `Music/Prism`, or a folder you choose, as Apple Lossless files in a folder per song.
 
-- **Spotify and Apple Music:** each song is saved under its title once Prism has heard it from start to finish. A song you joined partway or skipped around in isn't saved.
+- **Spotify and Apple Music:** each song is saved under its title once Prism has heard it from start to finish. A song you joined partway or skipped around in isn't saved; Just This One offers to start it over.
 - **Other apps:** Prism can't tell which song is playing, so each stretch of sound is saved under the time it started.
-- **Audio files:** choose Open Audio File… in the source menu to play a file through Prism, and Save Now to split the whole file at once.
+- **Audio files:** drop a file on the window, or choose Open Audio File… in the source menu, to play it through Prism, and Save Now to split the whole file at once.
 
 Prism never replaces a file it has already saved.
 
 ## Good to know
 
-- Prism works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, or every sound your Mac makes with All Mac Audio.
+- Prism works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, any other app you pick with Choose App… in the source menu, or every sound your Mac makes with All Mac Audio.
 - It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. It checks for updates once a day.
 - It plays a few seconds behind the original: about 3 seconds (Responsive), 5 (Balanced) or 8 (Studio).
 

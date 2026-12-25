@@ -5,7 +5,9 @@ struct SaveButton: View {
     let model: PrismModel
     @State private var showsOptions = false
 
-    private var active: Bool { !model.saveVersions.isEmpty }
+    private var active: Bool {
+        model.source.file == nil ? model.saving != .off && !model.saveVersions.isEmpty : model.fileSaveProgress != nil
+    }
 
     var body: some View {
         Button { showsOptions.toggle() } label: {
@@ -29,11 +31,20 @@ private struct SaveOptions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.source.file == nil ? "Save Every Song As" : "Save This File As").font(.headline)
+            Text(model.source.file == nil ? "Save Songs" : "Save This File As").font(.headline)
+            if model.source.file == nil {
+                Picker("Save", selection: Binding(get: { model.saving }, set: { model.save($0) })) {
+                    Text("Off").tag(SongRecorder.Scope.off)
+                    Text("Every Song").tag(SongRecorder.Scope.every)
+                    Text("Just This One").tag(thisOne)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Preset.allCases) { version in
-                    Toggle(isOn: Binding(get: { model.saveVersions.contains(version) }, set: { on in
-                        if on { model.saveVersions.insert(version) } else { model.saveVersions.remove(version) }
+                ForEach(model.presets) { version in
+                    Toggle(isOn: Binding(get: { model.saveVersions.contains(version.id) }, set: { on in
+                        if on { model.saveVersions.insert(version.id) } else { model.saveVersions.remove(version.id) }
                     })) {
                         Label(version.title, systemImage: version.symbol)
                     }
@@ -56,7 +67,12 @@ private struct SaveOptions: View {
             }
         }
         .padding(16)
-        .frame(width: 260)
+        .frame(width: 280)
+    }
+
+    /// The song already being saved, or the one that would be.
+    private var thisOne: SongRecorder.Scope {
+        if case .one = model.saving { model.saving } else { model.thisSong }
     }
 
     @ViewBuilder private var fileSave: some View {
@@ -75,6 +91,12 @@ private struct SaveOptions: View {
 
     private var explanation: String {
         if model.source.file != nil { return "The whole file is split at once, faster than it plays." }
+        if case .one(let song) = model.saving {
+            if !model.nowPlaying.supportsTransport {
+                return "Prism can't tell which song \(model.source.name) is playing, so it saves until the sound stops, then turns saving off."
+            }
+            return "\(song.map { "“\($0.title)”" } ?? "The next song") is saved once Prism has heard it from start to finish. Then saving turns off."
+        }
         if model.nowPlaying.supportsTransport {
             return "A song is saved once Prism has heard it from start to finish. Pausing is fine; skipping around in it isn't."
         }
@@ -85,7 +107,8 @@ private struct SaveOptions: View {
         if model.fileSaveProgress != nil { return nil }
         switch model.saveStatus {
         case .waiting:
-            guard model.source.file == nil, model.status == .live, !model.saveVersions.isEmpty else { return nil }
+            guard model.source.file == nil, model.status == .live, model.saving != .off, !model.saveVersions.isEmpty else { return nil }
+            if case .one(let song?) = model.saving { return "Waiting for “\(song.title)” to start" }
             return model.nowPlaying.supportsTransport ? "Waiting for the next song to start" : "Waiting for sound"
         case .saving(let title): return "Saving “\(title)”…"
         case .alreadySaved(let title): return "“\(title)” is already saved"

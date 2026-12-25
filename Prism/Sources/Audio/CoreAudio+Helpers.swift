@@ -1,3 +1,4 @@
+import AppKit
 import AudioToolbox
 import CoreAudio
 import Foundation
@@ -64,6 +65,17 @@ nonisolated enum AudioObjects {
 
     static func bundleID(ofProcess process: AudioObjectID) -> String? { string(process, kAudioProcessPropertyBundleID) }
     static func pid(ofProcess process: AudioObjectID) -> pid_t { value(process, kAudioProcessPropertyPID, default: pid_t(-1)) }
+
+    private static let responsiblePID: (@convention(c) (pid_t) -> pid_t)? =
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")   // RTLD_DEFAULT
+            .map { unsafeBitCast($0, to: (@convention(c) (pid_t) -> pid_t).self) }
+
+    /// The app a process works for. Many apps play through a helper with an unrelated bundle ID, such as WebKit's.
+    static func responsibleBundleID(ofProcess process: AudioObjectID) -> String? {
+        guard let pid = responsiblePID?(pid(ofProcess: process)), pid > 0 else { return nil }
+        return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+    }
+
     static func isRunningOutput(_ process: AudioObjectID) -> Bool {
         value(process, kAudioProcessPropertyIsRunningOutput, default: UInt32(0)) != 0
     }

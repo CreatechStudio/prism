@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum Palette {
     /// Prism's one accent.
@@ -7,6 +8,7 @@ enum Palette {
 
 struct PrismPanel: View {
     @Bindable var model: PrismModel
+    @State private var dropTargeted = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -23,7 +25,15 @@ struct PrismPanel: View {
                 } else if model.nowPlaying.automationDenied {
                     AutomationNotice(app: model.source.name)
                 }
+                if model.source.file == nil {
+                    if model.asksToSave {
+                        SavePrompt(model: model)
+                    } else if model.needsStartOver, model.status == .live, case .one(let song?) = model.saving {
+                        StartOverNotice(model: model, title: song.title)
+                    }
+                }
                 PresetStrip(model: model)
+                CustomPresets(model: model)
                 VStack(spacing: 6) {
                     ForEach($model.stems) { $stem in
                         StemRow(model: model, stem: $stem)
@@ -35,6 +45,19 @@ struct PrismPanel: View {
         .animation(.smooth(duration: 0.45), value: model.showsSetup)
         .padding(16)
         .frame(width: 360)
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Palette.accent, lineWidth: 3)
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let song = urls.first(where: \.isAudioFile) else { return false }
+            model.open(song)
+            return true
+        } isTargeted: { dropTargeted = $0 }
         .onAppear {
             MeterHub.shared.engine = model.engine
             model.refreshSources()
@@ -147,6 +170,7 @@ private struct SourceMenu: View {
             Toggle(isOn: Binding(get: { model.source == .system }, set: { _ in model.select(.system) })) {
                 Label("All Mac Audio", systemImage: "macbook")
             }
+            Button("Choose App…", systemImage: "app.dashed") { model.chooseApp() }
             Divider()
             Button("Open Audio File…", systemImage: "folder") { model.chooseFile() }
         } label: {
@@ -201,7 +225,7 @@ private struct PresetStrip: View {
     var body: some View {
         GlassEffectContainer(spacing: 6) {
             HStack(spacing: 6) {
-                ForEach(Preset.allCases) { preset in
+                ForEach(Preset.builtIn) { preset in
                     let selected = model.activePreset == preset
                     Button {
                         model.apply(preset)
@@ -226,10 +250,101 @@ private struct PresetStrip: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .glassEffect(selected ? .regular.tint(Palette.accent).interactive() : .regular.interactive(),
                                  in: .rect(cornerRadius: 12))
-                    .promoAnchor("preset.\(preset.rawValue)")
+                    .promoAnchor("preset.\(preset.id)")
                 }
             }
         }
+    }
+}
+
+/// The user's own mixes, and the way to save the current one.
+private struct CustomPresets: View {
+    let model: PrismModel
+    @State private var naming = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if !model.customPresets.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(model.customPresets) { chip($0) }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .clipShape(Capsule())
+            }
+            Button { naming = true } label: {
+                Label(model.customPresets.isEmpty ? "Save Mix as Preset" : "Save Mix", systemImage: "plus")
+                    .font(.system(size: 11, weight: .medium))
+                    .fixedSize()
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            // Always here, so nothing moves under the pointer while a fader is dragged.
+            .disabled(model.activePreset != nil)
+            .opacity(model.activePreset == nil ? 1 : 0.5)
+            .help("Move the faders, then keep the mix as a preset for listening and saving")
+            .popover(isPresented: $naming, arrowEdge: .bottom) { PresetNaming(model: model) }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func chip(_ preset: Preset) -> some View {
+        let selected = model.activePreset == preset
+        return Button { model.apply(preset) } label: {
+            Text(preset.title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(selected ? .white : .primary)
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(selected ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(.quaternary.opacity(0.6)), in: .capsule)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help("Control-click to delete")
+        .contextMenu {
+            Button("Delete “\(preset.title)”", systemImage: "trash", role: .destructive) { model.deletePreset(preset) }
+        }
+    }
+}
+
+private struct PresetNaming: View {
+    let model: PrismModel
+    @State private var name = ""
+    @Environment(\.dismiss) private var dismiss
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+    private var existing: Preset? { trimmed.isEmpty ? nil : model.preset(named: trimmed) }
+    private var isBuiltIn: Bool { existing.map(Preset.builtIn.contains) ?? false }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Save Mix as Preset").font(.headline)
+            TextField("Name", text: $name).onSubmit(save)
+            if isBuiltIn {
+                Text("Prism already has a preset with that name.").font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                Button(existing == nil || isBuiltIn ? "Save" : "Replace", action: save)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Palette.accent)
+                    .disabled(trimmed.isEmpty || isBuiltIn)
+            }
+        }
+        .padding(16)
+        .frame(width: 240)
+    }
+
+    private func save() {
+        guard !trimmed.isEmpty, !isBuiltIn else { return }
+        model.savePreset(named: trimmed)
+        dismiss()
     }
 }
 
@@ -551,11 +666,56 @@ private struct AutomationNotice: View {
     }
 }
 
+/// Asked at every launch: nothing is saved until the user says so.
+private struct SavePrompt: View {
+    let model: PrismModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Notice(symbol: "square.and.arrow.down", tint: Palette.accent, text: "Save songs as they play? \(versions)")
+            HStack {
+                Button("Every Song") { model.save(.every) }
+                Button("Just This One") { model.save(model.thisSong) }
+                Button("Don't Save") { model.save(.off) }
+            }
+            .buttonStyle(.glass)
+            .controlSize(.small)
+        }
+    }
+
+    private var versions: String {
+        let titles = model.presets.filter { model.saveVersions.contains($0.id) }.map(\.title)
+        return titles.isEmpty ? "Choose the versions with the save button below."
+            : "You'll get \(titles.formatted(.list(type: .and))); change that with the save button below."
+    }
+}
+
+private struct StartOverNotice: View {
+    let model: PrismModel
+    let title: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Notice(symbol: "arrow.counterclockwise", tint: Palette.accent,
+                   text: "To save “\(title)”, Prism has to hear it from the start.")
+            Button("Start Over") { model.startOver() }
+                .buttonStyle(.glass)
+                .controlSize(.small)
+        }
+    }
+}
+
 #if !PROMO
 extension View {
     @inline(__always) func promoAnchor(_ id: String) -> some View { self }
 }
 #endif
+
+private extension URL {
+    var isAudioFile: Bool {
+        isFileURL && (try? resourceValues(forKeys: [.contentTypeKey]))?.contentType?.conforms(to: .audio) == true
+    }
+}
 
 extension NSImage {
     func resized(to side: CGFloat) -> NSImage {

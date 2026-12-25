@@ -33,15 +33,30 @@ struct AudioSource: Identifiable, Hashable {
         return NSWorkspace.shared.icon(forFile: url.path)
     }
 
-    /// Music apps worth offering even when they're quiet, plus whatever is making sound right now.
+    private static let known = [("com.spotify.client", "Spotify"), ("com.apple.Music", "Music"), ("com.apple.Safari", "Safari"),
+                                ("com.google.Chrome", "Chrome"), ("company.thebrowser.Browser", "Arc"), ("com.tidal.desktop", "TIDAL"),
+                                ("com.deezer.deezer-desktop", "Deezer"), ("com.amazon.music", "Amazon Music")]
+
+    /// Keeps an app the user picked in the menu; the last few are enough.
+    static func remember(bundleID: String) {
+        guard !known.contains(where: { $0.0 == bundleID }) else { return }
+        let others = (UserDefaults.standard.stringArray(forKey: "chosenApps") ?? []).filter { $0 != bundleID }
+        UserDefaults.standard.set([bundleID] + others.prefix(4), forKey: "chosenApps")
+    }
+
+    /// Music apps worth offering even when they're quiet, the apps the user picked, and whatever is making
+    /// sound right now.
     static func available() -> [AudioSource] {
-        let known = [("com.spotify.client", "Spotify"), ("com.apple.Music", "Music"), ("com.apple.Safari", "Safari"),
-                     ("com.google.Chrome", "Chrome"), ("company.thebrowser.Browser", "Arc"), ("com.tidal.desktop", "TIDAL"),
-                     ("com.deezer.deezer-desktop", "Deezer"), ("com.amazon.music", "Amazon Music")]
         var sources: [AudioSource] = []
         var seen = Set<String>()
         for (id, name) in known where NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil {
             sources.append(.app(bundleID: id, name: name))
+            seen.insert(id)
+        }
+        for id in UserDefaults.standard.stringArray(forKey: "chosenApps") ?? [] {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }
+            let name = FileManager.default.displayName(atPath: url.path)
+            sources.append(.app(bundleID: id, name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name))
             seen.insert(id)
         }
         for process in AudioObjects.processes where AudioObjects.isRunningOutput(process) {
