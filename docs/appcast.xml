@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Prism 1.1.4</title>
+      <pubDate>Fri, 25 Dec 2026 22:41:26 GMT</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.1.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.4 splits any app you choose, keeps your own mixes as presets, and saves just one song when that&#x27;s all you want.</p><ul><li>Drop an audio file on the window and it starts playing.</li><li>Each time it opens, Prism asks whether to save songs: every one, just this one, or none. Nothing is saved until you answer, even if you had saving on before.</li><li>Just This One saves a single song and then stops. If you joined it partway through, Prism offers to start it over.</li><li>Choose App… in the source menu listens to any app on your Mac.</li><li>Save Mix keeps the faders as a preset of your own, for listening and for saving songs.</li><li>The first-run download now comes only from GitHub, and a problem while starting up no longer makes Prism delete a good copy and download it again.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.4/Prism-1.1.4.zip" type="application/octet-stream" sparkle:edSignature="xupaWylBX2o1EE40uaYdKSOO+NAY4iPa+AYaMoDsY2JWx3j/9SiccM2cWotB1emmkzwVetHjxTwsaV0LLILWDw==" length="8133630"/>
+    </item>
+    <item>
       <title>Prism 1.1.3</title>
       <pubDate>Fri, 25 Dec 2026 22:13:24 GMT</pubDate>
       <sparkle:version>5</sparkle:version>
