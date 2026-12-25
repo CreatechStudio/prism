@@ -10,23 +10,24 @@ nonisolated enum ModelLocation {
     static let folder = ProcessInfo.processInfo.environment["PRISM_MODEL_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         ?? URL.applicationSupportDirectory.appendingPathComponent("Prism/Models", isDirectory: true)
     static let sw = folder.appendingPathComponent("BS-Roformer-SW.safetensors")
-    /// python-audio-separator's public release of the six-stem BS-Roformer SW checkpoint.
+    /// python-audio-separator's public release of the six-stem BS-Roformer SW checkpoint. The only place Prism
+    /// downloads it from, and whatever arrives must still match `digest`.
     static let source = URL(string: "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/BS-Roformer-SW.ckpt")!
     static let digest = "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"
     static let downloadBytes: Int64 = 699_412_152
-    /// Size of the converted weights, to tell a damaged copy from a good one.
-    static let installedBytes: Int64 = 698_849_201
-    /// Other places to fetch the same checkpoint, `{"urls": […]}`, tried before `source`. Whatever is
-    /// downloaded must still match `digest`, so this can only add copies of the same file: if the original
-    /// release ever moves, pointing this at a new copy keeps first runs working without an app update.
-    static let mirrors = URL(string: "https://prism.mattfalconer.com/model.json")!
+    /// Size of the converted weights without the file's header, to tell a damaged copy from a good one. (The
+    /// header's length varies by a few hundred bytes from one conversion to the next.)
+    static let weightBytes: Int64 = 698_626_000
 
     static var isInstalled: Bool { FileManager.default.fileExists(atPath: sw.path) }
 
     /// True when the installed weights are missing or the wrong size (a disk error or a copy cut short).
     static var isDamaged: Bool {
-        let size = (try? FileManager.default.attributesOfItem(atPath: sw.path)[.size] as? Int64) ?? nil
-        return size != installedBytes
+        // A safetensors file is the header's length (8 bytes, little-endian), the header, then the weights.
+        guard let file = try? FileHandle(forReadingFrom: sw), let prefix = try? file.read(upToCount: 8), prefix.count == 8,
+              let size = try? file.seekToEnd() else { return true }
+        let header = prefix.reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+        return size != 8 &+ header &+ UInt64(weightBytes)
     }
 
     enum InstallError: LocalizedError {
@@ -63,42 +64,32 @@ nonisolated enum ModelLocation {
         removeLeftovers()   // from a setup that was quit halfway
         defer { removeLeftovers() }
         // The checkpoint and its converted copy sit side by side for a moment, plus some room to spare.
-        let needed = downloadBytes + installedBytes + 200_000_000
+        let needed = downloadBytes + weightBytes + 200_000_000
         if let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
            free < needed {
             throw InstallError.space(needed: needed)
         }
-        let sources = await sources()
-        var lastError: any Error = InstallError.corrupt
-        downloading: for (index, url) in sources.enumerated() {
-            let isLast = index == sources.count - 1
-            var attempt = 1
-            while true {
-                do {
-                    try await download(url, to: checkpoint, report: report)
-                    report(.checking)
-                    let matches = try await Task.detached(priority: .userInitiated) { try sha256(of: checkpoint) == digest }.value
-                    guard matches else { throw InstallError.corrupt }
-                    break downloading
-                } catch let error as URLError where error.code == .cancelled {
-                    throw error
-                } catch {
-                    try Task.checkCancellation()
-                    lastError = error
-                    let retryable = switch error {
-                    case is URLError: true
-                    case InstallError.server(let status): [403, 408, 429, 500, 502, 503, 504].contains(status)
-                    default: false
-                    }
-                    // Retry this copy a few times, then move on to the next; the last one's error is the one shown.
-                    guard retryable && attempt < 4 else {
-                        if isLast { throw lastError }
-                        continue downloading
-                    }
+        var attempt = 1
+        while true {
+            do {
+                try await download(source, to: checkpoint, report: report)
+                report(.checking)
+                let matches = try await Task.detached(priority: .userInitiated) { try sha256(of: checkpoint) == digest }.value
+                guard matches else { throw InstallError.corrupt }
+                break
+            } catch let error as URLError where error.code == .cancelled {
+                throw error
+            } catch {
+                try Task.checkCancellation()
+                let retryable = switch error {
+                case is URLError: true
+                case InstallError.server(let status): [403, 408, 429, 500, 502, 503, 504].contains(status)
+                default: false
                 }
-                try await Task.sleep(for: .milliseconds(800 * attempt))
-                attempt += 1
+                guard retryable && attempt < 4 else { throw error }
             }
+            try await Task.sleep(for: .milliseconds(800 * attempt))
+            attempt += 1
         }
         try Task.checkCancellation()
         try await Task.detached(priority: .userInitiated) {
@@ -109,8 +100,8 @@ nonisolated enum ModelLocation {
         }.value
     }
 
-    /// Gives up on a stalled connection after 30 s without data (the default is 60), so a dead
-    /// mirror falls through to the next quickly.
+    /// Gives up on a stalled connection after 30 s without data (the default is 60), so the
+    /// next try starts sooner.
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 30
@@ -120,18 +111,6 @@ nonisolated enum ModelLocation {
     private final class Box<T>: @unchecked Sendable {
         var value: T
         init(_ value: T) { self.value = value }
-    }
-
-    /// The mirrors listed on prism.mattfalconer.com (if it answers quickly), then the original release.
-    private static func sources() async -> [URL] {
-        struct List: Decodable { let urls: [String] }
-        var request = URLRequest(url: mirrors, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let listed = await (try? URLSession.shared.data(for: request))
-            .flatMap { data, response in (response as? HTTPURLResponse)?.statusCode == 200 ? try? JSONDecoder().decode(List.self, from: data) : nil }?
-            .urls.compactMap { URL(string: $0) }.filter { $0.scheme == "https" } ?? []
-        var seen = Set<URL>()
-        return (listed + [source]).filter { seen.insert($0).inserted }
     }
 
     private static func download(_ source: URL, to file: URL, report: @escaping @Sendable (Step) -> Void) async throws {
