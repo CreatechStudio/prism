@@ -5,5 +5,14 @@
     <link>https://github.com/CreatechStudio/prism</link>
     <description>Updates to Prism</description>
     <language>en</language>
+    <item>
+      <title>Prism 1.1.2</title>
+      <pubDate>Fri, 25 Dec 2026 21:36:33 GMT</pubDate>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>1.1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.2 saves the songs it splits, and plays your own audio files. It&#x27;s the first release from CreatechStudio&#x27;s fork.</p><ul><li>Save songs: click the save button and tick Original, Instrumental, Karaoke, A Cappella or Rhythm, as many as you like.</li><li>Songs from Spotify and Apple Music are saved under their titles once they&#x27;ve played from start to finish. For other apps, each stretch of sound is saved under the time it started.</li><li>Open Audio File… in the source menu plays a file from your Mac through Prism, and Save Now splits the whole file at once.</li><li>Updates and problem reports now go to CreatechStudio/prism.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.2/Prism-1.1.2.zip" type="application/octet-stream" sparkle:edSignature="b3s3WPlVVLuLQwbbUFYnaqFaJUD0/aUp0DcZCIm0pQr5GyKhLH57l0WscNi9I1sgRIq7M0oXIepy/N7qwDM6BQ==" length="8066820"/>
+    </item>
   </channel>
 </rss>
