@@ -1,47 +1,41 @@
 #!/bin/zsh
-# Builds a Developer ID–signed, notarized Prism and packages it as a DMG and a zip in dist/, with the zip signed
-# for Sparkle (the EdDSA key in the login Keychain, made by Sparkle's generate_keys). scripts/publish.sh ships it.
-# Notarization uses the Apple ID signed into Xcode (Settings › Accounts); no notarytool profile needed.
+# Builds Prism and packages it as a DMG and a zip in dist/, with the zip signed for Sparkle. No Apple Developer
+# account needed; scripts/publish.sh ships it.
+#
+# Uses two things from the login Keychain. Back both up: without them, installed copies can't be updated smoothly.
+#   - "Prism Self-Signed", a code signing certificate. macOS ties the audio and Automation permissions to it, so
+#     they survive an update (an ad-hoc signature is new every time, and macOS would ask again).
+#   - The EdDSA key Sparkle's generate_keys made (--account prism). Its public half is SUPublicEDKey in Info.plist.
+# The app isn't notarized: the first time, people open it from System Settings › Privacy & Security › Open Anyway.
 set -euo pipefail
 cd "$(dirname "$0")/../Prism"
 
 VERSION=$(awk -F'"' '/MARKETING_VERSION/{print $2; exit}' project.yml)
 BUILD=../build/release
 DIST=../dist
+IDENTITY="Prism Self-Signed"
 rm -rf "$BUILD" && mkdir -p "$BUILD" "$DIST"
 
 echo "▸ Generating project"
 xcodegen generate >/dev/null
 
-echo "▸ Archiving Prism $VERSION"
+echo "▸ Building Prism $VERSION"
 xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Release \
-  -derivedDataPath ../.build/Release -archivePath "$BUILD/Prism.xcarchive" archive -quiet
+  -derivedDataPath ../.build/Release build -quiet
+APP="$BUILD/Prism.app"
+ditto ../.build/Release/Build/Products/Release/Prism.app "$APP"
 
-cat > "$BUILD/ExportOptions.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>method</key><string>developer-id</string>
-  <key>destination</key><string>upload</string>
-  <key>signingStyle</key><string>manual</string>
-  <key>signingCertificate</key><string>Developer ID Application</string>
-  <key>teamID</key><string>XNRZ2YX628</string>
-</dict></plist>
-PLIST
-
-echo "▸ Uploading for notarization"
-xcodebuild -exportArchive -archivePath "$BUILD/Prism.xcarchive" -exportOptionsPlist "$BUILD/ExportOptions.plist" \
-  -exportPath "$BUILD/export" -allowProvisioningUpdates -quiet
-
-echo "▸ Waiting for Apple's notary service"
-for attempt in {1..180}; do
-  if xcodebuild -exportNotarizedApp -archivePath "$BUILD/Prism.xcarchive" -exportPath "$BUILD/notarized" >/dev/null 2>&1; then break; fi
-  sleep 20
-done
-APP="$BUILD/notarized/Prism.app"
-[[ -d "$APP" ]] || { echo "Notarization didn't finish in time." >&2; exit 1; }
-xcrun stapler validate "$APP" >/dev/null
-spctl -a -t exec "$APP"
+echo "▸ Signing"
+# Inside out, as Sparkle's documentation asks (never --deep).
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+sign() { codesign --force --sign "$IDENTITY" --options runtime --timestamp=none "$@" }
+sign "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
+sign --preserve-metadata=entitlements "$SPARKLE/Versions/B/XPCServices/Downloader.xpc"
+sign "$SPARKLE/Versions/B/Autoupdate"
+sign "$SPARKLE/Versions/B/Updater.app"
+sign "$SPARKLE"
+sign --entitlements Resources/Prism.entitlements "$APP"
+codesign --verify --deep --strict "$APP"
 
 echo "▸ Packaging"
 rm -f "$DIST/Prism-$VERSION.zip" "$DIST/Prism-$VERSION.dmg"
@@ -50,8 +44,8 @@ STAGE=$(mktemp -d)
 cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "Prism" -srcfolder "$STAGE" -ov -format UDZO -fs APFS "$DIST/Prism-$VERSION.dmg" >/dev/null 2>&1
 rm -rf "$STAGE"
-"../.build/Release/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" "$DIST/Prism-$VERSION.zip" > "$DIST/Prism-$VERSION.sig"
-echo "✓ dist/Prism-$VERSION.dmg and .zip (notarized, stapled; zip signed for updates)"
+"../.build/Release/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" --account prism "$DIST/Prism-$VERSION.zip" > "$DIST/Prism-$VERSION.sig"
+echo "✓ dist/Prism-$VERSION.dmg and .zip (self-signed, not notarized; zip signed for updates)"
 
 echo "▸ Installing to /Applications"
 osascript -e 'quit app id "com.mattfalconer.Prism"' >/dev/null 2>&1 || true

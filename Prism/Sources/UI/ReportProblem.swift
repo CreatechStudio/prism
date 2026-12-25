@@ -19,7 +19,7 @@ enum ReportProblem {
         ---
         Prism \(version) · macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion) · \(sysctl("machdep.cpu.brand_string")), \(memory) GB · \(sysctl("hw.model"))
         """
-        var components = URLComponents(string: "https://github.com/mattfalconer/prism/issues/new")!
+        var components = URLComponents(string: "https://github.com/CreatechStudio/prism/issues/new")!
         components.queryItems = [URLQueryItem(name: "body", value: body)]
         if let url = components.url { NSWorkspace.shared.open(url) }
     }

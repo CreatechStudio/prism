@@ -31,8 +31,8 @@
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://prism.mattfalconer.com/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/CreatechStudio/prism/main/docs/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string>/hi/rLwbXM1TiXc0fo82gbJ9/XDz4U8VL6A7YOlLtdQ=</string>
+	<string>LxVaf6n75oBfF641Sn7L1+UxJOCUFDXlEETvasLQv3U=</string>
 </dict>
 </plist>

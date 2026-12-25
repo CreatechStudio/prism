@@ -15,7 +15,7 @@ HEADER = """<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Prism</title>
-    <link>https://prism.mattfalconer.com/</link>
+    <link>https://github.com/CreatechStudio/prism</link>
     <description>Updates to Prism</description>
     <language>en</language>
 """
@@ -53,7 +53,7 @@ item = f"""    <item>
       <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[{to_html(Path(notes).read_text())}]]></description>
-      <enclosure url="https://github.com/mattfalconer/prism/releases/download/v{version}/Prism-{version}.zip" type="application/octet-stream" {attributes}/>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v{version}/Prism-{version}.zip" type="application/octet-stream" {attributes}/>
     </item>
 """
 text = FEED.read_text() if FEED.exists() else HEADER + FOOTER
