@@ -67,7 +67,7 @@ open -g -n ../.build/Dev/Build/Products/Debug/Prism.app --args --on
 1. In `Prism/project.yml`, raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` (the build number must be new). Commit as `Version 1.1.4 (6)`.
 2. `scripts/release.sh` builds, signs and packages into `dist/`, then **quits the running Prism and replaces `/Applications/Prism.app`**.
 3. Write the notes: plain paragraphs and `- ` bullets only, because `appcast.py` understands nothing else. Copy the shape of the last release's, including its closing paragraph about macOS 26 and Open Anyway. Keep the file outside the repository.
-4. `scripts/publish.sh notes.md` pushes `main`, makes the GitHub release, then adds it to `docs/appcast.xml` and pushes that. It needs a clean tree. Every build rewrites `Packages/StemSeparation/Package.resolved` (it adds Sparkle's pin), so `git restore` that file first.
+4. `scripts/publish.sh notes.md` pushes `main`, makes the GitHub release, then adds it to `docs/appcast.xml` and pushes that. It needs a clean tree.
 
 - `gh` is a 1Password alias on the release Mac. Scripts don't inherit aliases, so `publish.sh` loads `~/.config/op/plugins.sh`; do the same in any new script that uses `gh`, and always pass `-R CreatechStudio/prism`.
 - If publishing stops halfway, don't start again from the top. See what exists (`gh release view`, the feed) and run only the steps that are left.

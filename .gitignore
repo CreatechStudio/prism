@@ -5,3 +5,4 @@ build/
 *.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 Prism/Prism.xcodeproj/
 dist/
+Packages/StemSeparation/Package.resolved
