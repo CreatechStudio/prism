@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Prism 1.1.3</title>
+      <pubDate>Fri, 25 Dec 2026 22:13:24 GMT</pubDate>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>1.1.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.3 explains itself when it can&#x27;t hear anything, and interrupts your music less.</p><ul><li>If Prism isn&#x27;t allowed to record audio, it now says so for browsers and All Mac Audio too, not only Spotify and Apple Music. Quiet passages no longer set off the warning.</li><li>Switching output device, such as connecting AirPods, restarts the sound once instead of several times.</li><li>Audio files no longer restart when another app starts or stops using sound.</li><li>The status and the file position keep moving while you drag a fader or open a menu.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.3/Prism-1.1.3.zip" type="application/octet-stream" sparkle:edSignature="yc+BF98fPycQHUyZSVGYamONvhUAZQON/eUjaje+APtZHZ+v7wYpYnRZ1TlBHX1VArZyHOoYyagf79GjGVrSCQ==" length="8071333"/>
+    </item>
+    <item>
       <title>Prism 1.1.2</title>
       <pubDate>Fri, 25 Dec 2026 21:36:33 GMT</pubDate>
       <sparkle:version>4</sparkle:version>
