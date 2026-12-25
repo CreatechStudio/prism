@@ -7,6 +7,9 @@
 # notes.md is plain Markdown (paragraphs and "- " bullets); it's the release's notes on GitHub and in the
 # update window.
 set -euo pipefail
+# 1Password's shell plugins make gh an alias, which a script doesn't inherit. Has to come before gh is used.
+OP_PLUGINS=${XDG_CONFIG_HOME:-$HOME/.config}/op/plugins.sh
+[[ -f $OP_PLUGINS ]] && source "$OP_PLUGINS"
 REPO=CreatechStudio/prism   # named outright, or gh may pick the repository this one was forked from
 cd "$(dirname "$0")/.."
 NOTES=${1:?usage: scripts/publish.sh notes.md}
@@ -16,6 +19,8 @@ for f in dist/Prism-$VERSION.dmg dist/Prism-$VERSION.zip dist/Prism-$VERSION.sig
   [[ -f $f ]] || { echo "Missing $f: run scripts/release.sh first." >&2; exit 1; }
 done
 [[ -z $(git status --porcelain) ]] || { echo "Commit your changes first." >&2; exit 1; }
+# Before anything is pushed, so a locked 1Password or a signed-out gh can't leave a release half made.
+gh repo view "$REPO" --json name >/dev/null || { echo "gh can't reach $REPO: unlock 1Password or run gh auth login." >&2; exit 1; }
 
 echo "▸ Pushing main"
 git push -q origin HEAD:main

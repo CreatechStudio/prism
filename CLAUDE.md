@@ -1,0 +1,78 @@
+# Prism
+
+A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that taps another app's audio, splits it into six stems on the GPU a few seconds behind real time, and plays its own mix. This is CreatechStudio's fork of mattfalconer/prism: `origin` is ours, `upstream` is the original. Never push to `upstream`.
+
+## Where things are
+
+| Path | What it does |
+|---|---|
+| `Prism/Sources/Main.swift` | Entry point. Also the command-line tools: `--bench`, `--live-test`, `--perf-report` |
+| `Engine/PrismModel.swift` | The app's state and nearly all its logic: on/off, sources, presets, saving, first-run setup, rebuilding the engine. Also `Stem`, `Preset` and `LatencyMode` |
+| `Engine/LiveEngine.swift` | Tap → ring buffer → worker (model) → ring buffer → real-time mixer |
+| `Engine/SongRecorder.swift` | Saving live audio song by song. `MixWriter` writes the files, `Song` names them |
+| `Engine/FileStream.swift` | Reading audio files, for playing and for Save Now |
+| `Engine/NowPlaying.swift` | Spotify and Music: their notifications, plus AppleScript for transport and state |
+| `Engine/Sources.swift` | `AudioSource` and what the source menu lists |
+| `Engine/ModelLocation.swift` | Downloading, checking and converting the model |
+| `Audio/` | Core Audio: the process tap, property helpers, ring buffer |
+| `UI/PrismPanel.swift` | The whole panel, shown in both the window and the menu bar |
+| `UI/SaveView.swift` | The save button and its popover |
+| `Promo/` | Tools for the launch film, compiled only with `PRISM_PROMO=PROMO` |
+| `Packages/StemSeparation` | BS-Roformer on MLX, streaming, and the PyTorch checkpoint reader |
+| `docs/appcast.xml` | The live Sparkle update feed. Pushing it to `main` offers the update to everyone |
+| `site/`, the rest of `docs/` | The original author's website. Not ours to deploy; the app doesn't read it |
+
+`Engine/`, `Audio/`, `UI/` and `Promo/` are under `Prism/Sources/`.
+
+## How it behaves
+
+- Types are `MainActor` by default (`SWIFT_DEFAULT_ACTOR_ISOLATION`), so anything used off the main actor is marked `nonisolated`.
+- Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `PrismModel.applyGains` (listening) must agree.
+- Original plays the dry mix (`bypass`), not the sum of the stems.
+- Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source` and `mode` are in UserDefaults. Whether to save (`saving`) deliberately isn't: Prism asks at every launch.
+- Song changes arrive seconds before their audio leaves the model. `SongRecorder` lines them up by input frame, and keeps a song only if it was heard from the start.
+- Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.refresh()`).
+- Only Spotify and Music say what's playing (`supportsTransport`). For other apps, each stretch of sound is one recording.
+- An app's sound may come from a helper with an unrelated bundle ID (WebKit's GPU process, say). `ProcessTap.processes` also matches by responsible process, through a private API looked up with `dlsym`.
+- `rebuild()` replaces the engine and cuts off the song being saved, so avoid needless ones.
+
+## The model
+
+- About 700 MB from python-audio-separator's GitHub release, the only source. It must match the SHA-256 in `ModelLocation`, then it's converted to `~/Library/Application Support/Prism/Models/BS-Roformer-SW.safetensors`.
+- Two conversions of the same model differ in their bytes (the header's order varies), so never compare the converted file's hash or exact size. The weights alone are always `weightBytes`.
+- To move to a new model, change `source`, `digest`, `downloadBytes` and `weightBytes`, and **give the converted file a new name**: the app only checks that the file exists. A different architecture also needs a new config in `StemSeparation`.
+
+## Build and test
+
+`Prism.xcodeproj` is generated and not in git: run `xcodegen generate` in `Prism/` after adding or removing files.
+
+Build test copies under another bundle ID. The installed Prism is probably running; a second copy with the same ID quits at once, and would share its settings.
+
+```sh
+cd Prism && xcodegen generate
+xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Debug -derivedDataPath ../.build/Dev \
+  PRODUCT_BUNDLE_IDENTIFIER=com.mattfalconer.PrismDev build -quiet
+open -g -n ../.build/Dev/Build/Products/Debug/Prism.app --args --on
+```
+
+- Afterwards: quit it, `defaults delete com.mattfalconer.PrismDev`, and delete `.build/Dev`.
+- To test the first-run download, set `PRISM_MODEL_DIR` to an empty folder. The normal folder is shared with the installed app.
+- After changing anything `Promo/` uses, build once more with `PRISM_PROMO=PROMO`.
+- The app has no unit tests. `SongRecorder.swift` depends only on `Preset`, so it can be compiled on its own with a small `main.swift` (`swiftc -enable-bare-slash-regex`) and fed blocks of samples.
+- `--bench <audio>` checks the model without playing a sound.
+- A test copy needs its own audio-capture permission before it can hear another app.
+
+## Releasing
+
+1. In `Prism/project.yml`, raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` (the build number must be new). Commit as `Version 1.1.4 (6)`.
+2. `scripts/release.sh` builds, signs and packages into `dist/`, then **quits the running Prism and replaces `/Applications/Prism.app`**.
+3. Write the notes: plain paragraphs and `- ` bullets only, because `appcast.py` understands nothing else. Copy the shape of the last release's, including its closing paragraph about macOS 26 and Open Anyway. Keep the file outside the repository.
+4. `scripts/publish.sh notes.md` pushes `main`, makes the GitHub release, then adds it to `docs/appcast.xml` and pushes that. It needs a clean tree.
+
+- `gh` is a 1Password alias on the release Mac. Scripts don't inherit aliases, so `publish.sh` loads `~/.config/op/plugins.sh`; do the same in any new script that uses `gh`, and always pass `-R CreatechStudio/prism`.
+- If publishing stops halfway, don't start again from the top. See what exists (`gh release view`, the feed) and run only the steps that are left.
+- Signing uses the "Prism Self-Signed" certificate and the Sparkle key (account `prism`), both in the login Keychain. The app isn't notarized.
+
+## Style
+
+Interface text and comments are plain English: short sentences that say why, not what. Commits are one line in the same voice. Update `README.md` when behaviour changes.
