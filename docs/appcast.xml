@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Prism 1.1.7</title>
+      <pubDate>Sat, 26 Dec 2026 03:18:53 GMT</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>1.1.7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.7 fixes the save options being cut off on some Macs.</p><ul><li>Save for, in the save button&#x27;s options, is now a menu with Off, Every Song and Just This One. Before, the three choices sat side by side, and on some Macs they were too wide and pushed everything out of view.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.7/Prism-1.1.7.zip" type="application/octet-stream" sparkle:edSignature="k2UscpptnmZi/q63/dKZzxZTjI8FhM3+LFb5J743QQUVtlL1NPyUqwdlMdTSY5hFflKlavWIOPxq8ipgi4gtAA==" length="8139198"/>
+    </item>
+    <item>
       <title>Prism 1.1.6</title>
       <pubDate>Fri, 25 Dec 2026 23:21:40 GMT</pubDate>
       <sparkle:version>8</sparkle:version>
