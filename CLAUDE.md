@@ -21,6 +21,7 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 | `Engine/Lyrics.swift` | Which song and line is being heard (`LyricsTimeline`), and moving the lyrics to it |
 | `Engine/LyricsSources.swift` | Finding lyrics: Music's cache first, then LRCLIB |
 | `Engine/Sources.swift` | `AudioSource` and what the source menu lists |
+| `Engine/AudioTool.swift` | Pointing out apps that take over sound too, such as SoundSource. The list of them is here |
 | `Engine/ModelLocation.swift` | Downloading, checking and converting the model |
 | `Audio/` | Core Audio: the process tap, property helpers, ring buffer. `OutputWatcher` notices a new output device or sample rate |
 | `UI/PrismPanel.swift` | The whole panel, shown in both the window and the menu bar |

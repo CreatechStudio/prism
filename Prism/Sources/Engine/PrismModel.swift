@@ -256,6 +256,26 @@ final class PrismModel {
     func restoreMusicVolume() { musicVolume.restore() }
     func restoreMusicVolumeNow() { musicVolume.restoreNow() }
 
+    // MARK: Other audio apps
+
+    /// Another app that may play the original over Unsung's mix.
+    private(set) var audioTool: AudioTool?
+
+    /// Asked regularly, because macOS doesn't announce menu bar apps opening and closing.
+    private func checkAudioTools() {
+        let ignored = UserDefaults.standard.stringArray(forKey: "ignoredTools") ?? []
+        let open = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let found = AudioTool.inTheWay(of: source, open: open, ignoring: ignored)
+        if found != audioTool { audioTool = found }
+    }
+
+    /// Unsung can't see whether the user has excluded it over there, so they say so once.
+    func ignore(_ tool: AudioTool) {
+        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "ignoredTools") ?? []) + [tool.bundleID],
+                                  forKey: "ignoredTools")
+        checkAudioTools()
+    }
+
     // MARK: On / off
 
     func setOn(_ on: Bool) {
@@ -346,6 +366,7 @@ final class PrismModel {
         stats = nil
         tappedProcesses = []
         permissionProblem = false
+        audioTool = nil
         silentSince = nil
         heardAudio = false
         status = .off
@@ -460,6 +481,7 @@ final class PrismModel {
 
     private func updateStats() {
         updateMusicVolume()
+        checkAudioTools()
         guard let engine else { return }
         nowPlaying.checkPosition()
         if engine.hasFailed {

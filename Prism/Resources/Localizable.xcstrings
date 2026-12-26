@@ -49,6 +49,38 @@
         }
       }
     },
+    "%@ may play the original over Unsung's mix. Quit it while Unsung is on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”可能会在 Unsung 的混音之外再播放一遍原声。使用 Unsung 时请退出它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」可能會在 Unsung 的混音之外再播放一遍原聲。使用 Unsung 時請結束它。"
+          }
+        }
+      }
+    },
+    "%@ may play the original over Unsung's mix. Quit it, or exclude both Unsung and %@ in its settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”可能会在 Unsung 的混音之外再播放一遍原声。请退出它，或在它的设置中同时排除 Unsung 和“%@”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」可能會在 Unsung 的混音之外再播放一遍原聲。請結束它，或在它的設定中同時排除 Unsung 和「%@」。"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -872,6 +904,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不儲存"
+          }
+        }
+      }
+    },
+    "Don't Show Again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不再显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不再顯示"
           }
         }
       }
@@ -2187,6 +2235,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "待播放"
+          }
+        }
+      }
+    },
+    "Quit %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 %@"
           }
         }
       }

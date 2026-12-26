@@ -2,6 +2,8 @@
 
 # Unsung
 
+English · [简体中文](README.zh-Hans.md)
+
 Take the vocals out of anything.
 
 Unsung is a realtime stem-splitter for Mac, allowing you to take vocals out of any audio, as it plays. Turn the singer off in Spotify, Apple Music, YouTube or any app, and keep the song.
@@ -9,6 +11,8 @@ Unsung is a realtime stem-splitter for Mac, allowing you to take vocals out of a
 **[Download Unsung for Mac](https://github.com/CreatechStudio/unsung/releases/latest/download/Unsung.dmg)** · macOS 26 or later · Apple silicon
 
 Unsung is made by Createch Intelligence and was called Prism up to version 1.1.10. It began as a fork of [Matt Falconer's Prism](https://github.com/mattfalconer/prism), and adds saving songs, opening audio files and lyrics that keep time with what you hear. It isn't notarized by Apple, so the first time macOS refuses to open it, go to System Settings › Privacy & Security and choose Open Anyway.
+
+**Unsung doesn't work alongside audio control apps such as SoundSource or FineTune.** They may play the original over its mix. While Unsung is on, quit them, or exclude both Unsung and the app you're listening to in their settings; with All Mac Audio, only quitting them helps. Unsung points out the ones it knows when they're open.
 
 ## Presets
 

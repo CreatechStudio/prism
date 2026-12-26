@@ -94,6 +94,19 @@ struct SongTests {
 
     // MARK: The first-run download
 
+    @Test func anotherAudioToolIsPointedOutUntilItsNoticeIsDismissed() {
+        let soundSource = AudioTool.known[0], fineTune = AudioTool.known[1]
+        func found(_ source: AudioSource, ignoring ignored: [String] = [], open: [AudioTool]) -> AudioTool? {
+            AudioTool.inTheWay(of: source, open: Set(open.map(\.bundleID)), ignoring: ignored)
+        }
+        #expect(found(.spotify, open: []) == nil)
+        #expect(found(.spotify, open: [fineTune]) == fineTune)
+        #expect(found(.system, open: [soundSource, fineTune]) == soundSource)
+        #expect(found(.system, ignoring: [soundSource.bundleID], open: [soundSource, fineTune]) == fineTune)
+        #expect(found(.spotify, ignoring: [fineTune.bundleID], open: [fineTune]) == nil)
+        #expect(found(.file(URL(filePath: "/song.m4a")), open: [fineTune]) == nil)
+    }
+
     @Test func theDownloadEstimatesItsTimeAndStartsOverOnARetry() {
         let start = Date()
         var progress = InstallProgress(started: start)

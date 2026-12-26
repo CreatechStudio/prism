@@ -1,0 +1,86 @@
+<p align="center"><img src="design/icon.png" width="128" alt="Unsung"></p>
+
+# Unsung
+
+[English](README.md) · 简体中文
+
+去掉任何声音里的人声。
+
+Unsung 是一款 Mac 上的实时音轨分离软件，能在播放的同时去掉任何音频里的人声。无论是 Spotify、Apple Music、YouTube 还是其他 App，都可以关掉歌手的声音，只留下音乐。
+
+**[下载 Mac 版 Unsung](https://github.com/CreatechStudio/unsung/releases/latest/download/Unsung.dmg)** · macOS 26 或更高版本 · Apple 芯片
+
+Unsung 由 Createch Intelligence 制作，1.1.10 及更早的版本名为 Prism。它最初是 [Matt Falconer 的 Prism](https://github.com/mattfalconer/prism) 的一个分支，后来加入了保存歌曲、打开音频文件，以及与你听到的声音同步的歌词。Unsung 没有经过 Apple 公证，因此 macOS 第一次会拒绝打开它。这时请前往“系统设置”›“隐私与安全”，然后选择“仍要打开”。
+
+**Unsung 与 SoundSource、FineTune 等音频控制软件不兼容。** 它们可能会在 Unsung 的混音之外再播放一遍原声。启用 Unsung 时，请退出这些软件，或在它们的设置中同时排除 Unsung 和你正在听的 App；如果来源是“Mac 的所有声音”，就只能退出它们。Unsung 认识的这类软件正在运行时，它会提示你。
+
+## 预设
+
+- **原曲：** 歌曲原本的样子。
+- **伴奏：** 除人声以外的所有声音。
+- **卡拉 OK：** 人声调低，只留一点作为引导，由你来主唱。
+- **清唱：** 只有人声。
+- **节奏：** 只有鼓和贝斯。
+
+每个声部也可以单独调节音量、静音或独奏。“保存混音”会把你调好的混音存为预设，聆听和保存歌曲时都能用。要删除它，请按住 Control 键点按。
+
+## 保存歌曲
+
+Unsung 每次打开时都会问你要不要保存歌曲：每首都存、只存这一首，或者不保存。之后想更改，请点按面板底部的保存按钮，在那里还可以勾选要保存哪些预设，包括你自己的预设。歌曲会存到 `Music/Unsung`（如果已经有 `Music/Prism`，就存到那里）或你选择的文件夹，格式为 Apple 无损，每首歌一个文件夹。
+
+- **Spotify 和 Apple Music：** Unsung 从头到尾听完一首歌后，会以歌名保存它。中途才开始听或跳着听的歌不会保存，“只存这一首”可以让它从头播放。
+- **其他 App：** Unsung 无法得知正在播放哪首歌，因此会按开始时间保存每一段声音。
+- **音频文件：** 把文件拖到窗口上，或在来源菜单中选择“打开音频文件…”，就能通过 Unsung 播放。选择“立即保存”可以一次分离整个文件。
+
+Unsung 不会覆盖已经保存的文件。
+
+## 歌词
+
+Unsung 的播放会延迟几秒，所以“音乐”里的歌词会比你听到的快。点按面板顶部的对话气泡，窗口中的面板旁边就会显示与 Unsung 同步的歌词。点按某一行可以跳到那里。
+
+- **Apple Music：** “音乐”获取歌词后，Unsung 会显示 Apple 自己的逐字歌词。如果没有出现，请在“音乐”中打开歌词。
+- **Spotify，或没有 Apple 歌词时：** 歌词来自公共歌词库 [LRCLIB](https://lrclib.net)。歌词内容或时间可能有误，因此角落里会有一个 ⓘ 提示。
+
+## 共享屏幕
+
+共享屏幕并传出声音时，对方除了 Unsung 的混音，还会听到原声：macOS 允许 Unsung 让原声不从扬声器播放，但无法让其他 App 录不到它。使用 Apple Music 时，Unsung 会把“音乐”自身的音量压到接近零，再把音量补回来，所以你听不出区别，而录制的声音里几乎没有原声。如果不想让 Unsung 改动“音乐”的音量，请在 ⋯ 菜单中关闭“共享屏幕时不传出‘音乐’的原声”。关闭这个选项或退出 Unsung 后，“音乐”的音量会恢复原样。
+
+这个功能暂时不支持其他 App。
+
+## 使用须知
+
+- Unsung 支持 Spotify、Apple Music、YouTube、TIDAL、Deezer、Amazon Music、Safari 和 Chrome。你也可以在来源菜单中用“选取 App…”选择其他 App，或用“Mac 的所有声音”处理这台 Mac 播放的一切声音。
+- Unsung 需要下载一次 700 MB 的数据才能分离音乐。之后无需联网也能使用，你播放的内容都不会上传。打开歌词时，Unsung 可能会把歌名、艺人、专辑和时长发送给 LRCLIB 来查找歌词。Unsung 每天检查一次更新。
+- 播放会比原声延迟几秒：约 2 秒（灵敏）、4 秒（均衡）或 8 秒（录音室）。
+- 关闭窗口后，Unsung 会继续在菜单栏中运行。如果也不想在程序坞中看到它，请在 ⋯ 菜单中打开“窗口关闭时隐藏程序坞图标”。同一菜单中的“打开窗口”可以让窗口和图标都回来。
+- Unsung 有英文、简体中文和繁体中文界面，跟随 Mac 的语言。保存的文件始终使用英文名称，这样无论用哪种语言，Unsung 都能找到它们。
+
+## 工作原理
+
+- Unsung 通过 Core Audio 进程采集（process tap）获取所选 App（或整台 Mac）的声音，同时让原声静音，改为播放自己的混音。
+- `Packages/StemSeparation` 用 MLX 在 GPU 上把声音分离成六个声部：模型是 BS-Roformer，由 `StreamingSeparator` 以落后实时几秒的方式运行。在“灵敏”和“均衡”模式下，模型会记住最近六秒的计算结果，不必重新计算，因此每一步可以更短。
+- 混音器应用预设，以及每个声部的音量、静音和独奏，然后播放结果。
+- 首次运行时，Unsung 会下载公开的 BS-Roformer SW 模型（699 MB），校验 SHA-256，再转换成 MLX 权重，存放在 `~/Library/Application Support/Prism/Models`。
+
+## 自行构建
+
+你需要一台 Apple 芯片的 Mac、macOS 26、带有 Metal Toolchain 的 Xcode 26（`xcodebuild -downloadComponent MetalToolchain`）以及 [XcodeGen](https://github.com/yonaskolb/XcodeGen)（`brew install xcodegen`）。
+
+```sh
+git clone https://github.com/CreatechStudio/unsung
+cd unsung/Prism
+xcodegen generate
+open Prism.xcodeproj
+```
+
+然后运行即可，不需要 Apple 开发者账户。Unsung 第一次聆听某个 App 时，macOS 会询问是否允许采集它的声音。
+
+要运行测试，请按 ⌘U。测试不会发出声音，也不需要模型。
+
+`Packages/StemSeparation` 是一个独立的 Swift 包。其中需要模型的测试会从环境变量读取文件路径，详见 `StemSeparationTests.swift` 开头的说明。
+
+## 许可证
+
+Unsung 是自由软件，以 GNU 通用公共许可证第 3 版（GPL v3.0）发布，详见 [`LICENSE`](LICENSE)。所用代码的致谢见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+
+原版 Prism 的网站位于 `docs/`，网址是 [prism.mattfalconer.com](https://prism.mattfalconer.com)。

@@ -25,6 +25,8 @@ struct PrismPanel: View {
                     PermissionNotice()
                 } else if model.nowPlaying.automationDenied {
                     AutomationNotice(app: model.source.name)
+                } else if let tool = model.audioTool {
+                    AudioToolNotice(model: model, tool: tool)
                 }
                 if model.source.file == nil {
                     if model.saver.asksToSave {
@@ -684,6 +686,29 @@ private struct AutomationNotice: View {
             .buttonStyle(.glass)
             .controlSize(.small)
         }
+    }
+}
+
+private struct AudioToolNotice: View {
+    let model: PrismModel
+    let tool: AudioTool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Notice(symbol: "speaker.badge.exclamationmark.fill", tint: .orange, text: text)
+            HStack {
+                Button("Quit \(tool.name)") { tool.quit() }
+                Button("Don't Show Again") { model.ignore(tool) }
+            }
+            .buttonStyle(.glass)
+            .controlSize(.small)
+        }
+    }
+
+    private var text: String {
+        model.source == .system
+            ? String(localized: "\(tool.name) may play the original over Unsung's mix. Quit it while Unsung is on.")
+            : String(localized: "\(tool.name) may play the original over Unsung's mix. Quit it, or exclude both Unsung and \(model.source.name) in its settings.")
     }
 }
 
