@@ -34,7 +34,7 @@ In the same place, Count In the Singing has a voice count the last bar before th
 
 ## Saving songs
 
-Each time it opens, Unsung asks whether to save songs: every one, just this one, or none. To change that later, click the save button at the bottom of the panel, where you can also tick the presets to save, your own included. Songs go to `Music/Unsung` (`Music/Prism` if that folder is already there), or a folder you choose, as Apple Lossless files in a folder per song.
+Each time it opens, Unsung asks whether to save songs: every one, just this one, or none. To change that later, click the save button at the bottom of the panel, where you can also tick what to save: Instrumental, Karaoke, A Cappella, Rhythm or your own presets. Songs go to `Music/Unsung` (`Music/Prism` if that folder is already there), or a folder you choose, as Apple Lossless files in a folder per song.
 
 - **Spotify and Apple Music:** each song is saved under its title once Unsung has heard it from start to finish. A song you joined partway or skipped around in isn't saved; Just This One offers to start it over.
 - **Other apps:** Unsung can't tell which song is playing, so each stretch of sound is saved under the time it started.

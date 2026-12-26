@@ -6,7 +6,7 @@ struct SaveButton: View {
     @State private var showsOptions = false
 
     private var active: Bool {
-        model.source.file == nil ? model.saver.saving != .off && !model.saver.saveVersions.isEmpty : model.saver.fileSaveProgress != nil
+        model.source.file == nil ? model.saver.saving != .off && !model.saver.versions.isEmpty : model.saver.fileSaveProgress != nil
     }
 
     var body: some View {
@@ -42,7 +42,7 @@ private struct SaveOptions: View {
                 .pickerStyle(.menu)
             }
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(model.mixer.presets) { version in
+                ForEach(model.saver.choices) { version in
                     Toggle(isOn: Binding(get: { model.saver.saveVersions.contains(version.id) }, set: { on in
                         if on { model.saver.saveVersions.insert(version.id) } else { model.saver.saveVersions.remove(version.id) }
                     })) {
@@ -110,7 +110,7 @@ private struct SaveOptions: View {
         if model.saver.fileSaveProgress != nil { return nil }
         switch model.saver.saveStatus {
         case .waiting:
-            guard model.source.file == nil, model.status == .live, model.saver.saving != .off, !model.saver.saveVersions.isEmpty else { return nil }
+            guard model.source.file == nil, model.status == .live, model.saver.saving != .off, !model.saver.versions.isEmpty else { return nil }
             if case .one(let song?) = model.saver.saving { return String(localized: "Waiting for “\(song.title)” to start") }
             return model.nowPlaying.supportsTransport ? String(localized: "Waiting for the next song to start") : String(localized: "Waiting for sound")
         case .saving(let title): return String(localized: "Saving “\(title)”…")

@@ -75,6 +75,18 @@ struct SongTests {
         #expect(folder.files.isEmpty)
     }
 
+    @Test func theOriginalIsOnlySavedOnceItIsOffered() {
+        let saver = SongSaver(nowPlaying: NowPlaying(), mixer: Mixer(), metronome: Metronome())
+        defer { ["saveVersions", "offersOriginal"].forEach(UserDefaults.standard.removeObject) }
+        saver.offersOriginal = false
+        saver.saveVersions = [Preset.original.id, Preset.karaoke.id]   // ticked before it was hidden
+        #expect(!saver.choices.contains(.original))
+        #expect(saver.settings.versions == [.karaoke])
+        saver.offersOriginal = true
+        #expect(saver.choices.contains(.original))
+        #expect(saver.settings.versions == [.original, .karaoke])
+    }
+
     // MARK: The mix
 
     @Test(arguments: Preset.builtIn + [

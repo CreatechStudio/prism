@@ -285,7 +285,7 @@ final class PrismModel {
         saver.saveFile(url, as: Song(track), firstBeat: firstBeat, with: separator)
     }
 
-    var canSaveFile: Bool { source.file != nil && nowPlaying.track != nil && separator != nil && !saver.saveVersions.isEmpty }
+    var canSaveFile: Bool { source.file != nil && nowPlaying.track != nil && separator != nil && !saver.versions.isEmpty }
 
     /// Quitting: keep a recording that's under way.
     func finishSaving() { engine?.recorder?.finish() }

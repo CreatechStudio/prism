@@ -42,7 +42,7 @@ final class SongSaver {
         saving = scope
         needsStartOver = false
         if case .one(let song?) = scope {
-            if !saveVersions.isEmpty, missingVersions(of: song).isEmpty {
+            if !versions.isEmpty, missingVersions(of: song).isEmpty {
                 saving = .off
                 saveStatus = .alreadySaved(song.title)
             } else {
@@ -107,7 +107,7 @@ final class SongSaver {
         settings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: saveFolder, withClicks: savesClicks).path) }
     }
 
-    /// The presets songs are saved as, by ID.
+    /// The presets ticked for saving, by ID.
     var saveVersions = Set(UserDefaults.standard.stringArray(forKey: "saveVersions").flatMap { $0.isEmpty ? nil : $0 }
         ?? [Preset.instrumental.id]) {
         didSet {
@@ -115,6 +115,18 @@ final class SongSaver {
             updateRecorder()
         }
     }
+    /// Songs are saved in parts: Original isn't offered, and isn't saved even if it was ticked before, until the cover
+    /// is clicked ten times. Ten more hide it again.
+    var offersOriginal = UserDefaults.standard.bool(forKey: "offersOriginal") {
+        didSet {
+            UserDefaults.standard.set(offersOriginal, forKey: "offersOriginal")
+            updateRecorder()
+        }
+    }
+    /// The presets songs can be saved as.
+    var choices: [Preset] { mixer.presets.filter { $0 != .original || offersOriginal } }
+    /// The ones they are saved as.
+    var versions: [Preset] { choices.filter { saveVersions.contains($0.id) } }
     /// Whether the metronome goes into the files.
     var savesClicks = UserDefaults.standard.bool(forKey: "savesClicks") {
         didSet {
@@ -136,7 +148,7 @@ final class SongSaver {
         }
     }
     var settings: SongRecorder.Settings {
-        .init(scope: saving, versions: Set(mixer.presets.filter { saveVersions.contains($0.id) }), folder: saveFolder,
+        .init(scope: saving, versions: Set(versions), folder: saveFolder,
               clicks: savesClicks ? metronome.settings : nil)
     }
     private(set) var saveStatus = SongRecorder.Status.waiting

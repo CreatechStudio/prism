@@ -79,11 +79,19 @@ struct PrismPanel: View {
 
 private struct NowPlayingHeader: View {
     let model: PrismModel
+    @State private var coverClicks = 0
 
     var body: some View {
         HStack(spacing: 12) {
             Artwork(url: model.nowPlaying.track?.artwork, hasTrack: model.nowPlaying.track != nil, fallback: model.source.icon)
                 .frame(width: 52, height: 52)
+                .onTapGesture {
+                    coverClicks += 1
+                    if coverClicks == 10 {
+                        coverClicks = 0
+                        model.saver.offersOriginal.toggle()
+                    }
+                }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.headline)
@@ -731,7 +739,7 @@ private struct SavePrompt: View {
     }
 
     private var question: String {
-        let versions = model.mixer.presets.filter { model.saver.saveVersions.contains($0.id) }.map(\.name)
+        let versions = model.saver.versions.map(\.name)
         return versions.isEmpty ? String(localized: "Save songs as they play? Choose the versions with the save button below.")
             : String(localized: "Save songs as they play? You'll get \(versions.formatted(.list(type: .and))); change that with the save button below.")
     }
