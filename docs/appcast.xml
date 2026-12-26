@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Prism 1.1.10</title>
+      <pubDate>Sat, 26 Dec 2026 06:56:14 GMT</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.1.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.10 speaks Chinese, and says what went wrong instead of stopping without a word.</p><ul><li>Prism is now in Chinese, Simplified and Traditional, as well as English. It follows your Mac&#x27;s language, so there&#x27;s nothing to set. Saved files keep their English names.</li><li>Prism has a new identity on your Mac. Your settings and presets come with you, but macOS will ask again before Prism can listen to other apps or control Music and Spotify. If you use Open at Login, check that it&#x27;s still on.</li><li>If the GPU ran into an error, such as running out of memory, Prism could crash. It now carries on, or tells you if the errors don&#x27;t stop.</li><li>If an audio file can&#x27;t be read to its end, because it&#x27;s damaged or its disk was disconnected, Prism now says so. Before, it looked as if the song had ended.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.10/Prism-1.1.10.zip" type="application/octet-stream" sparkle:edSignature="mwF1KTf9IP/u1IID71x8FX/YEYn5BaD6ztUtRduA+p5Gb8pP4ee9eYREzB0dwSK+PZszse9jvfSnPewSO9F6Dg==" length="9372215"/>
+    </item>
+    <item>
       <title>Prism 1.1.9</title>
       <pubDate>Sat, 26 Dec 2026 06:08:54 GMT</pubDate>
       <sparkle:version>11</sparkle:version>
