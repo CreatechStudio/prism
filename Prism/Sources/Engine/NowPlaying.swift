@@ -42,6 +42,9 @@ final class NowPlaying {
 
     private var position: Double?
     private var positionStamp = Date()
+    /// Music said a song had started, but not where: `position` is a guess until it has been asked.
+    private var positionIsGuess = false
+    private var lastChecked = Date.distantPast
     private var observers: [NSObjectProtocol] = []
     private var artworkCache: [String: URL] = [:]
 
@@ -113,7 +116,8 @@ final class NowPlaying {
             if skipped { onEvent?(.jumped) }
         } else if previous != nil, let newPosition, let expected, abs(newPosition - expected) > 1.5 {
             // Back to the start from the last few seconds is the same track looping (repeat one), not a seek.
-            let looped = newPosition < 3 && duration.map { expected > $0 - 15 } == true
+            // Music has to be asked, so by then the track may be a few seconds in again.
+            let looped = duration.map { expected > $0 - 15 && newPosition < max(3, expected - $0 + 1.5) } == true
             prismLog.notice("\(looped ? "loop" : "seek", privacy: .public) \(expected) → \(newPosition)")
             if !looped { onEvent?(.jumped) }
             startsSong = newPosition < 2
@@ -132,6 +136,7 @@ final class NowPlaying {
         }
 
         isPlaying = nowPlaying
+        positionIsGuess = app == Self.music && info["Playback Position"] == nil && (positionIsGuess || previous?.id != id)
         position = newPosition
         positionStamp = Date()
         track = Track(id: id, title: info["Name"] as? String ?? "", artist: info["Artist"] as? String ?? "",
@@ -232,15 +237,18 @@ final class NowPlaying {
                 self.onEvent?(.jumped)
                 self.position = seconds
                 self.positionStamp = now
+                self.positionIsGuess = false
                 if seconds < 2, let track = self.track { self.onSong?(track, seconds) }
             }
         }
     }
 
-    /// Music doesn't announce a seek, or a pause to load, so anything that follows it closely has to ask.
+    /// Music doesn't announce a seek, or a pause to load, so it has to be asked. Call it regularly: without
+    /// it, a song that was moved forward seems to end early, like a skip, and its last seconds are dropped.
     func checkPosition() {
-        guard bundleID == Self.music, isPlaying, let track,
+        guard bundleID == Self.music, isPlaying, let track, Date().timeIntervalSince(lastChecked) >= 2,
               NSRunningApplication.runningApplications(withBundleIdentifier: Self.music).isEmpty == false else { return }
+        lastChecked = Date()
         let asked = positionStamp
         run("tell application \"Music\" to return {name of current track, player position, bit rate of current track}") { result in
             let now = Date()
@@ -254,9 +262,12 @@ final class NowPlaying {
                       let last = self.position, let expected = self.predictedPosition(at: now) else { return }
                 // Behind, but not back: it stopped to load, and nothing that's on its way to the speakers is stale.
                 let stalled = new >= last - 0.2 && new < expected
-                if stalled || abs(new - expected) <= 1.5 {
+                // A song can also start partway in (a crossfade, say). That isn't a seek either, and the last
+                // song's tail is still playing.
+                if stalled || self.positionIsGuess || abs(new - expected) <= 1.5 {
                     self.position = new
                     self.positionStamp = now
+                    self.positionIsGuess = false
                 } else {
                     var info: [String: Any] = ["Player State": "Playing", "Name": track.title, "Artist": track.artist,
                                                "Album": track.album, "Track ID": track.id, "Playback Position": new]

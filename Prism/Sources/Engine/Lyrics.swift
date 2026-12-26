@@ -40,14 +40,12 @@ final class Lyrics {
     /// A line was clicked and the player hasn't moved yet.
     @ObservationIgnored private var clicked: Date?
 
-    /// Runs for as long as the lyrics are on screen: nothing is looked up, or asked of the player, otherwise.
+    /// Runs for as long as the lyrics are on screen: nothing is looked up otherwise.
     func follow(_ model: PrismModel) async {
         timeline = LyricsTimeline()
-        var tick = 0
         while !Task.isCancelled {
-            if tick % 8 == 0 { model.nowPlaying.checkPosition() }
+            model.nowPlaying.checkPosition()
             update(model)
-            tick += 1
             try? await Task.sleep(for: .milliseconds(250))
         }
         search?.cancel()

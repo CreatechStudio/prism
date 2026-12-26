@@ -820,6 +820,7 @@ final class PrismModel {
     private func updateStats() {
         updateMusicVolume()
         guard let engine else { return }
+        nowPlaying.checkPosition()
         if engine.hasFailed {
             engine.stop()
             self.engine = nil
