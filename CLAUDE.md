@@ -33,7 +33,7 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 - Types are `MainActor` by default (`SWIFT_DEFAULT_ACTOR_ISOLATION`), so anything used off the main actor is marked `nonisolated`.
 - Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `PrismModel.applyGains` (listening) must agree.
 - Original plays the dry mix (`bypass`), not the sum of the stems.
-- Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source` and `mode` are in UserDefaults. Whether to save (`saving`) deliberately isn't: Prism asks at every launch.
+- Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode` and `hidesOriginal` (on by default) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Prism asks at every launch.
 - Song changes arrive seconds before their audio leaves the model. `SongRecorder` lines them up by input frame, and keeps a song only if it was heard from the start.
 - Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.refresh()`).
 - Apple's lyrics come from Music's own cache (`~/Library/Caches/com.apple.Music/Cache.db`), which isn't documented and may change with any macOS update. Then Prism falls back to LRCLIB.

@@ -39,7 +39,7 @@ Prism plays a few seconds behind, so the lyrics in Music run ahead of what you h
 
 ## Screen sharing
 
-When you share your screen with sound, the other side gets the original as well as Prism's mix: macOS lets Prism silence the original at your speakers, but not in what other apps record. With Apple Music, turn on Keep Music's Original Out of Screen Sharing in the ⋯ menu before you share. Prism then holds Music's own volume almost at zero and makes up for it, so you hear no difference and the original all but disappears from the recording. Turning it off, or quitting Prism, puts Music's volume back.
+When you share your screen with sound, the other side gets the original as well as Prism's mix: macOS lets Prism silence the original at your speakers, but not in what other apps record. With Apple Music, Prism holds Music's own volume almost at zero and makes up for it, so you hear no difference and the original all but disappears from the recording. To leave Music's volume alone, turn off Keep Music's Original Out of Screen Sharing in the ⋯ menu. Turning that off, or quitting Prism, puts Music's volume back.
 
 This doesn't work with other apps yet.
 

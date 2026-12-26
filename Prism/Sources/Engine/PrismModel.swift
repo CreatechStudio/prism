@@ -149,9 +149,14 @@ final class PrismModel {
     let nowPlaying = NowPlaying()
     let lyrics = Lyrics()
     private let musicVolume: MusicVolume
-    /// Keeps the original out of screen sharing, which would otherwise get it as well as Prism's mix. Not
-    /// kept between launches, because it holds Music's own volume down.
-    var hidesOriginal = false { didSet { updateMusicVolume() } }
+    /// Keeps the original out of screen sharing, which would otherwise get it as well as Prism's mix. On
+    /// unless the user turned it off.
+    var hidesOriginal = UserDefaults.standard.object(forKey: "hidesOriginal") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(hidesOriginal, forKey: "hidesOriginal")
+            updateMusicVolume()
+        }
+    }
     /// Only Music: its volume is exactly known, and other apps' isn't.
     var canHideOriginal: Bool { source.bundleID == NowPlaying.music }
     let perf = PerfRecorder()
