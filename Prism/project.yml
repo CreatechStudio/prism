@@ -1,6 +1,6 @@
 name: Prism
 options:
-  bundleIdPrefix: com.mattfalconer
+  bundleIdPrefix: com.createchstudio
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
@@ -49,7 +49,7 @@ targets:
         product: MelismaStage
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mattfalconer.Prism
+        PRODUCT_BUNDLE_IDENTIFIER: com.createchstudio.prism
         PRODUCT_NAME: Prism
         INFOPLIST_FILE: Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Resources/Prism.entitlements

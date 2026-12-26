@@ -34,6 +34,7 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 - Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `PrismModel.applyGains` (listening) must agree.
 - Original plays the dry mix (`bypass`), not the sum of the stems.
 - Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode` and `hidesOriginal` (on by default) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Prism asks at every launch.
+- The bundle ID was `com.mattfalconer.Prism` up to 1.1.9. `Main.importOldSettings` copies the settings from there on the first launch; macOS asks for the permissions again.
 - Song changes arrive seconds before their audio leaves the model. `SongRecorder` lines them up by input frame, and keeps a song only if it was heard from the start.
 - Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.checkPosition()`, every 2 s while Prism is on). Missing one makes the song's natural end look like a skip, which drops its last seconds.
 - Apple's lyrics come from Music's own cache (`~/Library/Caches/com.apple.Music/Cache.db`), which isn't documented and may change with any macOS update. Then Prism falls back to LRCLIB.
@@ -58,11 +59,11 @@ Build test copies under another bundle ID. The installed Prism is probably runni
 ```sh
 cd Prism && xcodegen generate
 xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Debug -derivedDataPath ../.build/Dev \
-  PRODUCT_BUNDLE_IDENTIFIER=com.mattfalconer.PrismDev build -quiet
+  PRODUCT_BUNDLE_IDENTIFIER=com.createchstudio.prismdev build -quiet
 open -g -n ../.build/Dev/Build/Products/Debug/Prism.app --args --on
 ```
 
-- Afterwards: quit it, `defaults delete com.mattfalconer.PrismDev`, and delete `.build/Dev`.
+- Afterwards: quit it, `defaults delete com.createchstudio.prismdev`, and delete `.build/Dev`.
 - To test the first-run download, set `PRISM_MODEL_DIR` to an empty folder. The normal folder is shared with the installed app.
 - After changing anything `Promo/` uses, build once more with `PRISM_PROMO=PROMO`.
 - The app has no unit tests. `SongRecorder.swift` depends only on `Preset`, so it can be compiled on its own with a small `main.swift` (`swiftc -enable-bare-slash-regex`) and fed blocks of samples.

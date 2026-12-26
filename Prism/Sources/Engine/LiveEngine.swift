@@ -76,7 +76,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private let overloads = Atomic<Int>(0)
     private var overloadListener: AudioListener?
     private let callbackFrames = Atomic<Int>(0)
-    private let signposter = OSSignposter(subsystem: "com.mattfalconer.Prism", category: .pointsOfInterest)
+    private let signposter = OSSignposter(subsystem: "com.createchstudio.prism", category: .pointsOfInterest)
 
     // Real-time thread state (touched only by the IO callback).
     private enum OutputState { case buffering, priming(Int), playing }

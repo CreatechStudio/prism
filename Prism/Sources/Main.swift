@@ -12,6 +12,18 @@ enum Main {
         if arguments.contains("--promo-stems") { exit(PromoCommands.stems(arguments)) }
         if arguments.contains("--promo-take") { exit(PromoTake.run(arguments)) }
         #endif
+        importOldSettings()
         PrismApp.main()
+    }
+
+    /// Prism used to be com.mattfalconer.Prism, and macOS keeps settings by bundle ID. Copies them over once, before
+    /// anything reads them. Test copies have other IDs and start fresh.
+    private static func importOldSettings() {
+        let settings = UserDefaults.standard
+        guard Bundle.main.bundleIdentifier == "com.createchstudio.prism", !settings.bool(forKey: "importedSettings") else { return }
+        for (key, value) in settings.persistentDomain(forName: "com.mattfalconer.Prism") ?? [:] {
+            settings.set(value, forKey: key)
+        }
+        settings.set(true, forKey: "importedSettings")
     }
 }

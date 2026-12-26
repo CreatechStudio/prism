@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import os
 
-let prismLog = Logger(subsystem: "com.mattfalconer.Prism", category: "live")
+let prismLog = Logger(subsystem: "com.createchstudio.prism", category: "live")
 
 /// Follows Spotify and Apple Music through the notifications they broadcast, so the pipeline can
 /// hold on pause (instant, no latency on resume) and drop stale audio on a skip or seek.
@@ -196,7 +196,7 @@ final class NowPlaying {
     }
 
     /// AppleScript isn't safe to run on several threads at once: overlapping calls fail at random.
-    private static let scripts = DispatchQueue(label: "com.mattfalconer.Prism.applescript")
+    private static let scripts = DispatchQueue(label: "com.createchstudio.prism.applescript")
 
     /// Runs a script against the player on the script queue; notes when Automation permission is denied.
     func run(_ source: String, then handle: (@Sendable (NSAppleEventDescriptor) -> Void)? = nil) {

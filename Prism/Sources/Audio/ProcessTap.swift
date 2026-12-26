@@ -79,7 +79,7 @@ nonisolated final class ProcessTap: @unchecked Sendable {
 
         let aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Prism",
-            kAudioAggregateDeviceUIDKey: "com.mattfalconer.Prism.\(UUID().uuidString)",
+            kAudioAggregateDeviceUIDKey: "com.createchstudio.prism.\(UUID().uuidString)",
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,

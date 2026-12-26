@@ -53,6 +53,8 @@ rm -rf "$STAGE"
 echo "✓ dist/Prism-$VERSION.dmg and .zip (self-signed, not notarized; zip signed for updates)"
 
 echo "▸ Installing to /Applications"
+# Asked to quit, Prism puts Music's volume back; killed, it can't. The second ID is the one it had up to 1.1.9.
+osascript -e 'quit app id "com.createchstudio.prism"' >/dev/null 2>&1 || true
 osascript -e 'quit app id "com.mattfalconer.Prism"' >/dev/null 2>&1 || true
 pkill -x Prism 2>/dev/null || true
 rm -rf /Applications/Prism.app

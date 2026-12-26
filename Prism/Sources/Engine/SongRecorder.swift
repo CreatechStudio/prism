@@ -147,7 +147,7 @@ nonisolated final class SongRecorder: @unchecked Sendable {
     /// For sources that don't say what's playing: each stretch of sound is saved under this name and the time.
     private let untitledName: String?
     private let report: @Sendable (Status) -> Void
-    private let queue = DispatchQueue(label: "com.mattfalconer.Prism.saving", qos: .utility)
+    private let queue = DispatchQueue(label: "com.createchstudio.prism.saving", qos: .utility)
     private let active: Atomic<Bool>
 
     // Only touched on `queue`.
