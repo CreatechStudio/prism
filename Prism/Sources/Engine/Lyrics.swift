@@ -29,27 +29,34 @@ final class Lyrics {
     var artwork: CGImage? { heard?.artwork }
     /// Where the lyrics on screen are from; nil when there are none.
     var source: FoundLyrics.Source? { heard?.lyrics?.source }
+    /// Where the singing begins in the song being heard; empty when that isn't known.
+    private(set) var singing: [Double] = []
     var notFound: Bool { heard.map { $0.searched && $0.lyrics == nil } ?? false }
 
     @ObservationIgnored private var timeline = LyricsTimeline()
     @ObservationIgnored private weak var engine: LiveEngine?
     @ObservationIgnored private var search: Task<Void, Never>?
+    @ObservationIgnored private var followers = 0
     @ObservationIgnored private var searchID: String?
     /// What the controller was last given.
     @ObservationIgnored private var installed: (id: String?, source: FoundLyrics.Source?)
     /// A line was clicked and the player hasn't moved yet.
     @ObservationIgnored private var clicked: Date?
 
-    /// Runs for as long as the lyrics are on screen: nothing is looked up otherwise.
+    /// Runs for as long as something needs the lyrics, on screen or for counting in: nothing is looked up otherwise.
     func follow(_ model: PrismModel) async {
-        timeline = LyricsTimeline()
+        if followers == 0 { timeline = LyricsTimeline() }
+        followers += 1
         while !Task.isCancelled {
             model.nowPlaying.checkPosition()
             update(model)
             try? await Task.sleep(for: .milliseconds(250))
         }
+        followers -= 1
+        guard followers == 0 else { return }
         search?.cancel()
         searchID = nil
+        engine?.expectSinging(in: nil)
     }
 
     /// The player went somewhere else, and Unsung dropped what it hadn't played yet.
@@ -89,9 +96,15 @@ final class Lyrics {
         }
         let clock = engine.clock
         timeline.update(song: track.id, position: position, playing: player.isPlaying, fed: clock.fed)
+        if player.isPlaying {
+            let delay = entries[track.id]?.delay ?? 0
+            engine.expectSinging(at: (entries[track.id]?.lyrics?.singing ?? []).map { $0 + delay }, position: position)
+        }
         guard let now = timeline.heard(clock.heard) else { return }
         heardID = now.song
         show(at: now.position, playing: engine.stats.playing)
+        let place = now.position - (heard?.delay ?? 0)
+        engine.expectSinging(in: singing.first { $0 > place }.map { $0 - place })
     }
 
     private func show(at position: Double, playing: Bool) {
@@ -99,6 +112,7 @@ final class Lyrics {
         let lyrics = heard?.lyrics, position = max(0, position - (heard?.delay ?? 0))
         if installed != (heardID, lyrics?.source) {
             installed = (heardID, lyrics?.source)
+            singing = lyrics?.singing ?? []
             if let lyrics {
                 controller.install(document: lyrics.document, mediaDuration: heard?.track.duration, time: position, playing: playing)
             } else {

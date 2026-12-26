@@ -54,7 +54,7 @@ enum ModelError: LocalizedError {
     }
 }
 
-private func weight(_ weights: Weights, _ key: String) throws -> MLXArray {
+func weight(_ weights: Weights, _ key: String) throws -> MLXArray {
     guard let value = weights[key] else { throw ModelError.missingWeight(key) }
     return value
 }
@@ -88,13 +88,13 @@ private let fusedL2Norm: @Sendable (MLXArray, MLXArray) -> MLXArray = compile(sh
     x / maximum(sqrt(sum(x * x, axis: -1, keepDims: true)), 1e-12) * gain
 }
 
-private let fusedGelu: @Sendable (MLXArray) -> MLXArray = compile(shapeless: true) { h in
+let fusedGelu: @Sendable (MLXArray) -> MLXArray = compile(shapeless: true) { h in
     0.5 * h * (1 + erf(h / Float(2).squareRoot()))
 }
 
 // MARK: - Layers
 
-private struct Linear {
+struct Linear {
     let weight: MLXArray
     let bias: MLXArray?
     /// Set when `weight` is packed by `quantizeLinears`.
@@ -127,7 +127,7 @@ private struct Linear {
 }
 
 /// `x / max(‖x‖, ε) · √dim · γ` (lucidrains' RMSNorm, which is an L2 norm in disguise).
-private struct L2Norm {
+struct L2Norm {
     let gain: MLXArray
 
     init(_ w: Weights, _ prefix: String) throws {
@@ -141,7 +141,7 @@ private struct L2Norm {
 /// The keys and values one attention layer keeps from the frames before a chunk (before the rotary embedding).
 /// They're kept in 8 bits, chunk by chunk, and only joined up and unpacked while the layer runs: a few seconds
 /// of all twelve layers would otherwise take more memory than the model.
-private final class AttentionMemory {
+final class AttentionMemory {
     private struct Packed {
         let frames: Int
         /// Keys then values: the packed numbers, their scales and their offsets.
@@ -178,7 +178,7 @@ private final class AttentionMemory {
     }
 }
 
-private struct Attention {
+struct Attention {
     let norm: L2Norm
     let toQKV: Linear
     let toGates: Linear
@@ -215,7 +215,7 @@ private struct Attention {
     }
 }
 
-private struct FeedForward {
+struct FeedForward {
     let norm: L2Norm
     let up: Linear
     let down: Linear

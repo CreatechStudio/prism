@@ -9,6 +9,16 @@ nonisolated struct FoundLyrics: Sendable {
     let source: Source
     /// How much later everything is sung in the Dolby Atmos mix, seconds. The times are for the stereo one.
     var atmosDelay = 0.0
+
+    /// Where the singing begins, and begins again after at least eight seconds without any.
+    var singing: [Double] {
+        var starts: [Double] = [], end = -Double.infinity
+        for line in document.groups.map(\.main).filter(\.range.isValid).sorted(by: { $0.range.start < $1.range.start }) {
+            if line.range.start - end >= 8 { starts.append(line.range.start) }
+            end = max(end, line.range.end ?? line.range.start)
+        }
+        return starts
+    }
 }
 
 /// Apple's own lyrics, timed to the word. No API offers them, but Music keeps the ones it has fetched in its

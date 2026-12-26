@@ -63,6 +63,7 @@ final class PrismModel {
             UserDefaults.standard.set(mode.rawValue, forKey: "mode")
             guard source.file == nil else { return }   // files always play at their best
             engine?.setPlan(mode.plan)
+            metronome.startOver()
             if engine != nil { perf.event("mode", "\(mode.rawValue): \(mode.plan)") }
         }
     }
@@ -71,6 +72,7 @@ final class PrismModel {
     let nowPlaying = NowPlaying()
     let lyrics = Lyrics()
     let mixer = Mixer()
+    let metronome = Metronome()
     let saver: SongSaver
     private let musicVolume: MusicVolume
     /// Keeps the original out of screen sharing, which would otherwise get it as well as Unsung's mix. On
@@ -101,8 +103,10 @@ final class PrismModel {
 
     init() {
         musicVolume = MusicVolume(player: nowPlaying)
-        saver = SongSaver(nowPlaying: nowPlaying, mixer: mixer)
+        saver = SongSaver(nowPlaying: nowPlaying, mixer: mixer, metronome: metronome)
         saver.recorder = { [weak self] in self?.engine?.recorder }
+        saver.onChange = { [weak self] in self?.applyClicks() }
+        metronome.onChange = { [weak self] in self?.saver.updateRecorder() }
         mixer.onChange = { [weak self] in self?.applyGains() }
         mixer.onPresetsChange = { [weak self] in self?.saver.updateRecorder() }
         output.onChange = { [weak self] in self?.rebuild() }
@@ -116,6 +120,8 @@ final class PrismModel {
         nowPlaying.onSong = { [weak self] track, position in
             guard let self else { return }
             engine?.mark(Song(track), position: position)
+            if clickedSong?.isSame(as: Song(track)) != true { nextSongHeard = engine?.clock.fed ?? 0 }
+            clickedSong = Song(track)
             saver.songStarted(Song(track), at: position)
         }
         nowPlaying.refresh()
@@ -127,6 +133,41 @@ final class PrismModel {
     private func applyGains() {
         guard let engine else { return }
         for (slot, gain) in mixer.gains(for: engine.stemNames).enumerated() { engine.targetGains[slot] = gain }
+    }
+
+    // MARK: Metronome
+
+    /// The last song announced, and when it's heard (by `LiveEngine.clock`): until then, the corrections to the
+    /// metronome are for the one before it.
+    @ObservationIgnored private var clickedSong: Song?
+    @ObservationIgnored private var nextSongHeard: Double?
+
+    /// Finds out where the singing begins while the metronome counts it in.
+    @ObservationIgnored private var singer: Task<Void, Never>?
+    /// The engine that was last given the voice.
+    @ObservationIgnored private weak var taught: LiveEngine?
+
+    private func applyClicks() {
+        let savesClicks = saver.savesClicks && saver.saving != .off
+        let countsIn = engine != nil && metronome.countsIn && (metronome.isOn || savesClicks)
+        if !countsIn {
+            singer?.cancel()
+            singer = nil
+        } else if singer == nil {
+            singer = Task { await lyrics.follow(self) }
+        }
+        guard let engine else { return }
+        if countsIn, taught !== engine {
+            taught = engine
+            Task {
+                engine.clicker.teach(await CountVoice.words(rate: engine.rate))
+                engine.recorder?.teach(await CountVoice.words(rate: 44_100))
+            }
+        }
+        var settings = metronome.settings
+        if !metronome.isOn { settings.gain = 0 }
+        engine.clicker.set(settings)
+        engine.setFindsBeats(metronome.isOn || savesClicks)
     }
 
     func deletePreset(_ preset: Preset) {
@@ -164,6 +205,7 @@ final class PrismModel {
         guard newSource != source else { return }
         saver.sourceChanged()
         source = newSource
+        metronome.newSong()
         nowPlaying.bundleID = newSource.bundleID
         nowPlaying.show(file: nil)
         filePosition = 0
@@ -231,13 +273,16 @@ final class PrismModel {
 
     func seekFile(to seconds: Double) {
         filePosition = seconds
+        metronome.startOver()
         engine?.seek(to: seconds)
     }
 
     /// Separates the whole file and saves the chosen versions, much faster than playing it.
     func saveFile() {
         guard canSaveFile, let url = source.file, let track = nowPlaying.track, let separator else { return }
-        saver.saveFile(url, as: Song(track), with: separator)
+        // Saving goes from the start, where the bars may be counted differently than after a seek.
+        let firstBeat = metronome.shift == 0 ? nil : engine?.lastFirstBeat.map { $0 - metronome.offset }
+        saver.saveFile(url, as: Song(track), firstBeat: firstBeat, with: separator)
     }
 
     var canSaveFile: Bool { source.file != nil && nowPlaying.track != nil && separator != nil && !saver.saveVersions.isEmpty }
@@ -359,6 +404,7 @@ final class PrismModel {
         perf.end()
         engine?.stop()
         engine = nil
+        applyClicks()
         updateMusicVolume()
         listeners = []
         statsTimer?.invalidate()
@@ -408,6 +454,8 @@ final class PrismModel {
         permissionProblem = false
         silentSince = nil
         saver.engineRebuilt()
+        metronome.startOver()
+        if nextSongHeard != nil { nextSongHeard = 0 }   // the new engine's clock starts at 0
         let speakers = OutputWatcher.Output.current
         if let file = source.file {
             tappedProcesses = []
@@ -433,6 +481,7 @@ final class PrismModel {
             engine.setInputGain(musicVolume.gain)
             MeterHub.shared.engine = engine
             applyGains()
+            applyClicks()
             if nowPlaying.supportsTransport { engine.setHold(!nowPlaying.isPlaying && nowPlaying.track != nil) }
             try engine.start()
             output.use(speakers, on: engine.outputDeviceID)
@@ -453,6 +502,7 @@ final class PrismModel {
             self.engine = engine
             MeterHub.shared.engine = engine
             applyGains()
+            applyClicks()
             if filePosition > 0 { engine.seek(to: filePosition) }
             engine.setHold(!filePlaying)
             try engine.start()
@@ -475,6 +525,7 @@ final class PrismModel {
         case .resumed: engine.setHold(false)
         case .jumped:
             engine.flush()
+            metronome.startOver()
             saver.lostAudio()
         }
     }
@@ -484,6 +535,10 @@ final class PrismModel {
         checkAudioTools()
         guard let engine else { return }
         nowPlaying.checkPosition()
+        if let start = nextSongHeard, engine.clock.heard >= start {
+            nextSongHeard = nil
+            metronome.newSong()
+        }
         if engine.hasFailed {
             engine.stop()
             self.engine = nil

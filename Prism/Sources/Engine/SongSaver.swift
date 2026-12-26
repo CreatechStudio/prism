@@ -7,16 +7,23 @@ import StemSeparation
 final class SongSaver {
     private let nowPlaying: NowPlaying
     private let mixer: Mixer
+    private let metronome: Metronome
     /// The running engine's; a new engine brings a new one.
     @ObservationIgnored var recorder: () -> SongRecorder? = { nil }
+    /// What to save changed.
+    @ObservationIgnored var onChange: (() -> Void)?
 
-    init(nowPlaying: NowPlaying, mixer: Mixer) {
+    init(nowPlaying: NowPlaying, mixer: Mixer, metronome: Metronome) {
         self.nowPlaying = nowPlaying
         self.mixer = mixer
+        self.metronome = metronome
     }
 
-    /// Tells a running recorder about a change, the user's presets included.
-    func updateRecorder() { recorder()?.update(settings) }
+    /// Tells a running recorder about a change, the user's presets and the metronome included.
+    func updateRecorder() {
+        recorder()?.update(settings)
+        onChange?()
+    }
 
     /// Which live songs to save. Not kept between launches: Unsung asks each time.
     private(set) var saving = SongRecorder.Scope.off
@@ -97,7 +104,7 @@ final class SongSaver {
     // MARK: As what, and where
 
     private func missingVersions(of song: Song) -> Set<Preset> {
-        settings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: saveFolder).path) }
+        settings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: saveFolder, withClicks: savesClicks).path) }
     }
 
     /// The presets songs are saved as, by ID.
@@ -105,6 +112,14 @@ final class SongSaver {
         ?? [Preset.instrumental.id]) {
         didSet {
             UserDefaults.standard.set(Array(saveVersions), forKey: "saveVersions")
+            updateRecorder()
+        }
+    }
+    /// Whether the metronome goes into the files.
+    var savesClicks = UserDefaults.standard.bool(forKey: "savesClicks") {
+        didSet {
+            UserDefaults.standard.set(savesClicks, forKey: "savesClicks")
+            if case .one(_?) = saving { needsStartOver = true }
             updateRecorder()
         }
     }
@@ -121,7 +136,8 @@ final class SongSaver {
         }
     }
     var settings: SongRecorder.Settings {
-        .init(scope: saving, versions: Set(mixer.presets.filter { saveVersions.contains($0.id) }), folder: saveFolder)
+        .init(scope: saving, versions: Set(mixer.presets.filter { saveVersions.contains($0.id) }), folder: saveFolder,
+              clicks: savesClicks ? metronome.settings : nil)
     }
     private(set) var saveStatus = SongRecorder.Status.waiting
 
@@ -131,8 +147,9 @@ final class SongSaver {
     private(set) var fileSaveProgress: Double?
     private var fileSave: Task<Void, Never>?
 
-    /// Separates the whole file and saves the chosen versions, much faster than playing it.
-    func saveFile(_ url: URL, as song: Song, with separator: ChunkSeparator) {
+    /// Separates the whole file and saves the chosen versions, much faster than playing it. `firstBeat` is where the
+    /// listener heard a bar begin, in seconds, if they had to say so.
+    func saveFile(_ url: URL, as song: Song, firstBeat: Double?, with separator: ChunkSeparator) {
         guard fileSave == nil else { return }
         let settings = settings
         let versions = missingVersions(of: song)
@@ -140,7 +157,8 @@ final class SongSaver {
         fileSaveProgress = 0
         fileSave = Task {
             do {
-                try await Self.export(url, as: song, versions: Array(versions), to: settings.folder, with: separator) { fraction in
+                try await Self.export(url, as: song, versions: Array(versions), clicks: settings.clicks, firstBeat: firstBeat,
+                                      to: settings.folder, with: separator) { fraction in
                     Task { @MainActor in if self.fileSaveProgress != nil { self.fileSaveProgress = fraction } }
                 }
                 saveStatus = .saved(song.title)
@@ -154,18 +172,22 @@ final class SongSaver {
 
     func cancelFileSave() { fileSave?.cancel() }
 
-    @concurrent nonisolated static func export(_ url: URL, as song: Song, versions: [Preset], to folder: URL, with separator: ChunkSeparator,
+    @concurrent nonisolated static func export(_ url: URL, as song: Song, versions: [Preset], clicks: ClickSettings? = nil, firstBeat: Double? = nil,
+                                               to folder: URL, with separator: ChunkSeparator,
                                                progress: @Sendable (Double) -> Void) async throws {
         let stream = FileStream(reader: try AudioFileReader(url), separator: separator)
         let writer = try MixWriter(versions, stems: separator.config.instruments)
         while let block = try stream.next() {
             if stream.failed { throw SeparationFailed() }
             try writer.write(block, range: 0 ..< block[0].count)
+            if clicks != nil { writer.beats += stream.findBeats() }
             progress(min(1, writer.seconds / stream.duration))
             // Throws once cancelled; the pause also lets live playback have the GPU in between.
             try await Task.sleep(for: .milliseconds(20))
         }
-        try writer.save(as: song, in: folder)
+        var clicks = clicks
+        if let firstBeat { clicks?.beginBar(at: firstBeat * 44_100, in: writer.beats) }
+        try writer.save(as: song, in: folder, clicks: clicks)
     }
 
     private struct SeparationFailed: LocalizedError {

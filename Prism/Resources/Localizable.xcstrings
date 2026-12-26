@@ -199,6 +199,22 @@
         }
       }
     },
+    "%lld ms" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 毫秒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 毫秒"
+          }
+        }
+      }
+    },
     "%lld percent" : {
       "localizations" : {
         "zh-Hans" : {
@@ -346,6 +362,22 @@
         }
       }
     },
+    "A voice counts the last bar before the singing starts, or starts again after a break" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在歌手开口前，或间奏后重新开口前，用语音数出最后一个小节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在歌手開口前，或間奏後重新開口前，用語音數出最後一個小節"
+          }
+        }
+      }
+    },
     "About %lld hours left" : {
       "localizations" : {
         "zh-Hans" : {
@@ -390,6 +422,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "大約還剩一分鐘"
+          }
+        }
+      }
+    },
+    "Add the Metronome" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入节拍器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入節拍器"
           }
         }
       }
@@ -442,6 +490,22 @@
         }
       }
     },
+    "Automatic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動"
+          }
+        }
+      }
+    },
     "Back to Start" : {
       "localizations" : {
         "zh-Hans" : {
@@ -486,6 +550,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貝斯"
+          }
+        }
+      }
+    },
+    "Below zero, the clicks come before the beat" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小于零时，节拍声早于拍点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小於零時，節拍聲早於拍點"
           }
         }
       }
@@ -716,6 +796,22 @@
         }
       }
     },
+    "Click Timing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节拍声偏移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節拍聲偏移"
+          }
+        }
+      }
+    },
     "Closest call" : {
       "localizations" : {
         "zh-Hans" : {
@@ -808,6 +904,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法啟動"
+          }
+        }
+      }
+    },
+    "Count In the Singing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "歌词前数拍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "歌詞前數拍"
           }
         }
       }
@@ -924,6 +1036,22 @@
         }
       }
     },
+    "Double" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加倍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加倍"
+          }
+        }
+      }
+    },
     "Download progress" : {
       "localizations" : {
         "zh-Hans" : {
@@ -968,6 +1096,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下載 %lld%%"
+          }
+        }
+      }
+    },
+    "Drag to set how loud the metronome is, click to turn it on or off" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖移可调节节拍器音量，点按可打开或关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖移可調整節拍器音量，按一下可開啟或關閉"
           }
         }
       }
@@ -1036,6 +1180,22 @@
         }
       }
     },
+    "Earlier" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前"
+          }
+        }
+      }
+    },
     "Estimating time…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1100,6 +1260,22 @@
         }
       }
     },
+    "Finding the Beat" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "判断中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "判斷中"
+          }
+        }
+      }
+    },
     "Finding the output device" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1144,6 +1320,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "即將完成"
+          }
+        }
+      }
+    },
+    "First Beat" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一拍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一拍"
           }
         }
       }
@@ -1208,6 +1400,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "吉他"
+          }
+        }
+      }
+    },
+    "Half" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "减半"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "減半"
           }
         }
       }
@@ -1340,6 +1548,22 @@
         }
       }
     },
+    "Later" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延後"
+          }
+        }
+      }
+    },
     "Less than a minute left" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1432,6 +1656,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歌詞"
+          }
+        }
+      }
+    },
+    "Metronome" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节拍器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節拍器"
+          }
+        }
+      }
+    },
+    "Metronome Options" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节拍器选项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節拍器選項"
           }
         }
       }
@@ -1624,6 +1880,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還沒有測量資料"
+          }
+        }
+      }
+    },
+    "Normal" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正常"
           }
         }
       }
@@ -2044,6 +2316,166 @@
         }
       }
     },
+    "Saves the clicks in the files, and the counting if it's on, as loud as they're set in the panel" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把节拍声存进文件，开启数拍时也包括语音，音量与面板中的设置相同"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把節拍聲存進檔案，開啟數拍時也包括語音，音量與面板中的設定相同"
+          }
+        }
+      }
+    },
+    "Tempo" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速度"
+          }
+        }
+      }
+    },
+    "The bar begins one beat earlier" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小节提前一拍开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小節提前一拍開始"
+          }
+        }
+      }
+    },
+    "The bar begins one beat later" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小节推后一拍开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小節延後一拍開始"
+          }
+        }
+      }
+    },
+    "This needs the song's timed lyrics, and Unsung has none yet." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要这首歌带时间的歌词，Unsung 还没有找到。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要這首歌帶時間的歌詞，Unsung 還沒有找到。"
+          }
+        }
+      }
+    },
+    "Time Signature" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍號"
+          }
+        }
+      }
+    },
+    "Turn Off" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Turn Off the Metronome" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭节拍器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉節拍器"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟"
+          }
+        }
+      }
+    },
+    "Turn On the Metronome" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开节拍器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟節拍器"
+          }
+        }
+      }
+    },
     "Unsung" : {
       "shouldTranslate" : false
     },
@@ -2139,6 +2571,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unsung 無法讀取「%@」剩下的部分。檔案可能已損壞，或者它所在的磁碟已中斷連線。"
+          }
+        }
+      }
+    },
+    "Unsung finds the beat by itself and follows it as it changes. The time signature, tempo and first beat you set here last until the next song." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 会自动找出拍子，并随着歌曲的速度变化。你在这里设置的拍号、速度和第一拍只对当前歌曲有效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 會自動找出拍子，並隨著歌曲的速度變化。你在這裡設定的拍號、速度和第一拍只對目前的歌曲有效。"
           }
         }
       }

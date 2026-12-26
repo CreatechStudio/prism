@@ -31,6 +31,7 @@ nonisolated final class RingBuffer: @unchecked Sendable {
     var available: Int { written.load(ordering: .acquiring) - read.load(ordering: .acquiring) }
     var space: Int { capacity - available }
     var writePosition: Int { written.load(ordering: .acquiring) }
+    var readPosition: Int { read.load(ordering: .acquiring) }
 
     // MARK: Producer
 

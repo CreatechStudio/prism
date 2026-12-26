@@ -25,7 +25,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private let separator: ChunkSeparator
     private let inputRing: RingBuffer
     private let outputRing: RingBuffer
-    private let rate: Double
+    let rate: Double
 
     // Shared with the UI. Plain floats: word-sized and only ever written whole.
     let targetGains: UnsafeMutablePointer<Float>
@@ -34,6 +34,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private let inputGain = Atomic<UInt32>(Float(1).bitPattern)
     /// Peak level per slot since the UI last read it (pre-fader, so muted stems still show activity).
     let meters: UnsafeMutablePointer<Float>
+    let clicker: Clicker
 
     // Control.
     private let hold = Atomic<Bool>(false)
@@ -46,6 +47,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private let planRequest = Mutex<StreamingPlan?>(nil)
     private let running = Atomic<Bool>(true)
     private let gpuFailed = Atomic<Bool>(false)
+    private let wantsBeats = Atomic<Bool>(false)
     // Files only: where to play from, and how the output ring's frames map to the file.
     private let seekRequest = Mutex<Double?>(nil)
     private let playedFrom = Mutex<(seconds: Double, frame: Int)>((0, 0))
@@ -107,6 +109,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         self.separator = separator
         stemNames = separator.config.instruments
         rate = tap.sampleRate
+        clicker = Clicker(rate: tap.sampleRate)
         let slots = separator.config.instruments.count + 1
         inputRing = RingBuffer(channels: 2, capacity: Int(rate * 20))
         // Even Studio with catch-up keeps under ~12 s queued.
@@ -224,6 +227,26 @@ nonisolated final class LiveEngine: @unchecked Sendable {
 
     var fileFailure: String? { readFailure.withLock { $0 } }
 
+    /// Looks for the beats: for the metronome, or for a song that's being saved with it.
+    func setFindsBeats(_ value: Bool) {
+        if wantsBeats.exchange(value, ordering: .relaxed) != value { wake.signal() }
+    }
+
+    /// When the singing begins next, in seconds from what's being heard now; nil if that isn't known.
+    func expectSinging(in seconds: Double?) { clicker.expectSinging(at: seconds.map { outputRing.readPosition + Int($0 * rate) }) }
+
+    /// The same for the song being recorded, which the player is `position` seconds into. The singing begins at `times`.
+    func expectSinging(at times: [Double], position: Double) {
+        let start = inputRing.writePosition - Int(position * rate)
+        recorder?.expectSinging(at: times.map { start + Int($0 * rate) }, songFrom: start)
+    }
+
+    /// Files only: seconds into the file of the last beat heard as the first of a bar.
+    var lastFirstBeat: Double? {
+        let from = playedFrom.withLock { $0 }
+        return clicker.lastFirst.flatMap { $0 < from.frame ? nil : from.seconds + Double($0 - from.frame) / rate }
+    }
+
     func setPlan(_ plan: StreamingPlan) { planRequest.withLock { $0 = plan }; wake.signal() }
 
     /// One model step, timed end to end.
@@ -294,6 +317,12 @@ nonisolated final class LiveEngine: @unchecked Sendable {
 
     // MARK: Worker
 
+    /// Sends beats of a stream to the clicks. The last sample written to the output was sample `end` of the stream.
+    private func send(_ beats: [Beat], end: Int) {
+        let written = Double(outputRing.writePosition), scale = rate / StreamingSeparator.sampleRate
+        clicker.send(beats.map { $0.moved(by: -Double(end), scale: scale).moved(by: written) })
+    }
+
     private func work(plan initial: StreamingPlan) {
         var streaming = StreamingSeparator(separator: separator, plan: initial)
         let toModel = rate == StreamingSeparator.sampleRate ? nil
@@ -310,10 +339,21 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         var restarted = true
         // Where the separator's stream began in the input, and how much of it has come out (44.1 kHz).
         var streamStart = 0, streamed = 0
+        let finder = BeatFinder()
+        var findingBeats = false
+        func findBeats() -> [Beat] {
+            findingBeats = wantsBeats.load(ordering: .relaxed)
+            guard findingBeats else { return [] }
+            let beats = finder.find(upTo: streamed)
+            send(beats, end: streamed)
+            return beats
+        }
         func restart(from: Int) {
             restarted = true
             recorder?.interrupt()
             streaming.reset()
+            finder.reset()
+            clicker.startOver()
             toModel?.reset()
             fromModel?.reset()
             inputRing.discard(upTo: from)
@@ -341,9 +381,14 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             let resampleStarted = clock.now
             if !input.isEmpty {
                 let converted = toModel?.process(input) ?? input
-                if let left = converted.first, !left.isEmpty { streaming.append(left: left, right: converted[1]) }
+                if let left = converted.first, !left.isEmpty {
+                    streaming.append(left: left, right: converted[1])
+                    finder.append(left: left, right: converted[1])
+                }
                 resampleIn += (clock.now - resampleStarted).seconds
             }
+            // Just turned on: what's waiting to be played has beats too.
+            if !findingBeats, wantsBeats.load(ordering: .relaxed) { _ = findBeats() }
             guard streaming.canProcess else {
                 if !inputActive.load(ordering: .relaxed), !quiet {
                     quiet = true
@@ -382,13 +427,16 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             // A flush that arrived mid-chunk makes this block stale.
             guard flushRequests.load(ordering: .acquiring) == flushes else { signposter.endInterval("chunk", signpost); continue }
             quiet = false
-            recorder?.append(block, frame: streamStart + Int(Double(streamed) * rate / StreamingSeparator.sampleRate))
+            let blockStart = streamed
             streamed += block[0].count
             let outStarted = clock.now
             let resampled = fromModel?.process(block) ?? block
             let resampleOut = (clock.now - outStarted).seconds
             let headroom = Double(outputRing.available) / rate
             outputRing.write(resampled)
+            // After the sound, which shouldn't have to wait for them.
+            let beats = findBeats().map { $0.moved(by: -Double(blockStart)) }
+            recorder?.append(block, frame: streamStart + Int(Double(blockStart) * rate / StreamingSeparator.sampleRate), beats: beats)
             signposter.endInterval("chunk", signpost)
             let emitted = Double(block.first?.count ?? 0) / StreamingSeparator.sampleRate
             let record = ChunkRecord(
@@ -414,15 +462,22 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         let clock = ContinuousClock()
         let ahead = Int(rate * 8)
         var failedInARow = 0
+        var findingBeats = false
         while running.load(ordering: .acquiring) {
             if let target = seekRequest.withLock({ $0 }) {
                 file.seek(to: target)
+                clicker.startOver()
                 readFailure.withLock { $0 = nil }
                 fileRead.store(false, ordering: .releasing)
                 let end = outputRing.writePosition
                 discardTarget.store(end, ordering: .releasing)
                 playedFrom.withLock { $0 = (target, end) }
                 seekRequest.withLock { if $0 == target { $0 = nil } }
+            }
+            // Just turned on: what's waiting to be played has beats too.
+            if wantsBeats.load(ordering: .relaxed) != findingBeats {
+                findingBeats.toggle()
+                if findingBeats { send(file.findBeats(), end: file.position) }
             }
             guard !fileRead.load(ordering: .relaxed), outputRing.available < ahead else {
                 _ = wake.wait(timeout: .now() + 0.5)
@@ -446,7 +501,10 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             failedInARow = file.failed ? failedInARow + 1 : 0
             if failedInARow >= 3 { gpuFailed.store(true, ordering: .relaxed) }
             // A seek that arrived mid-chunk makes this block stale.
-            if seekRequest.withLock({ $0 }) == nil { outputRing.write(block) }
+            if seekRequest.withLock({ $0 }) == nil {
+                outputRing.write(block)
+                if findingBeats { send(file.findBeats(), end: file.position) }
+            }
         }
     }
 
@@ -565,6 +623,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         let target = discardTarget.exchange(-1, ordering: .acquiring)
         if target >= 0 {
             outputRing.discard(upTo: target)
+            clicker.drop()
             // Discarded audio will never play; count it as gone so the reported delay stays true.
             let kept = inputRing.writePosition - restartedFrom.load(ordering: .relaxed)
             playedFrames.store(fedFrames.load(ordering: .relaxed) - kept, ordering: .relaxed)
@@ -612,6 +671,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             }
             meters[slot] = max(meters[slot], peak)
         }
+        clicker.play(over: mixLeft, mixRight, count: count, at: outputRing.readPosition)
         // Master fade for hold/resume.
         var m = master
         for i in 0..<count {

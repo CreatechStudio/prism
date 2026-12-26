@@ -8,11 +8,30 @@ import Testing
 ///   STEM_SW_CHECKPOINT  BS-Roformer-SW.ckpt
 ///   STEM_SW_SAFETENSORS mlx-audio-separator's converted weights (reference for the converter)
 ///   STEM_SW_PARITY      folder with clip.wav and ref/clip_(<stem>)_BS-Roformer-SW.wav from the Python CLI
+///   BEAT_PARITY         folder with <name>.audio (mono, 44.1 kHz) and <name>.ref (the probabilities Beat This! gives
+///                       for its frames, beats then first beats), both raw float32
 @Suite(.serialized) struct StemSeparationTests {
     nonisolated static let env = ProcessInfo.processInfo.environment
     nonisolated static let checkpoint = env["STEM_SW_CHECKPOINT"].map(URL.init(fileURLWithPath:))
     nonisolated static let reference = env["STEM_SW_SAFETENSORS"].map(URL.init(fileURLWithPath:))
     nonisolated static let parity = env["STEM_SW_PARITY"].map(URL.init(fileURLWithPath:))
+    nonisolated static let beatParity = env["BEAT_PARITY"].map(URL.init(fileURLWithPath:))
+
+    @Test(.enabled(if: beatParity != nil)) func beatsMatchThePythonModel() throws {
+        let model = try BeatModel()
+        let clips = try FileManager.default.contentsOfDirectory(at: Self.beatParity!, includingPropertiesForKeys: nil)
+        for clip in clips where clip.pathExtension == "audio" {
+            func floats(_ url: URL) throws -> [Float] { try Data(contentsOf: url).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } }
+            let audio = try floats(clip), reference = try floats(clip.deletingPathExtension().appendingPathExtension("ref"))
+            _ = model(audio)
+            let started = ContinuousClock.now
+            let (beats, firsts) = try #require(model(audio))
+            let errors = zip(beats + firsts, reference).map { Swift.abs($0 - $1) }
+            print(clip.lastPathComponent, "\(ContinuousClock.now - started)", "worst", errors.max()!, "mean", errors.reduce(0, +) / Float(errors.count))
+            #expect(beats.count * 2 == reference.count)
+            #expect(errors.max()! < 0.05)
+        }
+    }
 
     @Test func stftRoundTripIsLossless() {
         let transform = SpectralTransform(nFFT: 2048, hop: 512)

@@ -50,6 +50,8 @@ private struct SaveOptions: View {
                     }
                 }
             }
+            Toggle(isOn: Bindable(model.saver).savesClicks) { Label("Add the Metronome", systemImage: "metronome.fill") }
+                .help("Saves the clicks in the files, and the counting if it's on, as loud as they're set in the panel")
             Text(explanation)
                 .font(.caption)
                 .foregroundStyle(.secondary)

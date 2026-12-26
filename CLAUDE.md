@@ -14,6 +14,9 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 | `Engine/SongSaver.swift` | Which songs to save, as what and where. Also Save Now, for files |
 | `Engine/ModelInstaller.swift` | Running the first-run download, and its progress |
 | `Engine/LiveEngine.swift` | Tap → ring buffer → worker (model) → ring buffer → real-time mixer |
+| `Engine/BeatFinder.swift` | Following the tempo and the bars through what the beat model hears. `Beat` |
+| `Engine/Metronome.swift` | The metronome's controls, and `Clicker`, which plays the clicks, live and in saved files |
+| `Engine/CountVoice.swift` | The Mac's own voice saying "one" to "eight", for counting in the singing |
 | `Engine/SongRecorder.swift` | Saving live audio song by song. `MixWriter` writes the files, `Song` names them |
 | `Engine/FileStream.swift` | Reading audio files, for playing and for Save Now |
 | `Engine/NowPlaying.swift` | Spotify and Music: their notifications, plus AppleScript for transport and state |
@@ -25,13 +28,14 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 | `Engine/ModelLocation.swift` | Downloading, checking and converting the model |
 | `Audio/` | Core Audio: the process tap, property helpers, ring buffer. `OutputWatcher` notices a new output device or sample rate |
 | `UI/PrismPanel.swift` | The whole panel, shown in both the window and the menu bar |
+| `UI/MetronomeRow.swift` | The metronome under the stems, and its corrections |
 | `UI/SaveView.swift` | The save button and its popover |
 | `UI/LyricsPane.swift` | The lyrics beside the panel, drawn by MelismaKit |
 | `UI/LoginItem.swift` | Open at Login |
 | `Resources/*.xcstrings` | The Chinese translations |
 | `Tests/` | The app's tests |
 | `Promo/` | Tools for the launch film, compiled only with `PRISM_PROMO=PROMO` |
-| `Packages/StemSeparation` | BS-Roformer on MLX, streaming, and the PyTorch checkpoint reader |
+| `Packages/StemSeparation` | BS-Roformer on MLX, streaming, the PyTorch checkpoint reader, and Beat This! with its weights |
 | `docs/appcast.xml` | The live Sparkle update feed. Pushing it to `main` offers the update to everyone |
 | `site/`, the rest of `docs/` | The original author's website. Not ours to deploy; the app doesn't read it |
 
@@ -54,6 +58,11 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 - Responsive and Balanced plans remember (`StreamingPlan.settling`): the time attention's keys and values from earlier chunks are kept, in 8 bits, and only new frames are computed. Studio, files and Save Now start from scratch every chunk. Keep a remembering plan's chunks the same size, or MLX can't reuse its buffers.
 - `--bench` compares with an offline separation. A stem that's nearly silent in the song gets a terrible SDR from errors nobody can hear, so look at `instr` and the stems that are really there.
 - After an MLX failure there's no result to read, and trying crashes: `ChunkSeparator` checks for an error first and gives back silence.
+- Beats are only looked for while the metronome is on or songs are saved with it. They're sent after the sound they belong to, by output frame, and `drop()` forgets them when that sound is thrown away.
+- `BeatFinder` marks a beat `isClear` only once four in a row agree, and `Clicker` plays no others: silence is better than a wrong click.
+- Counting in goes by the bars, not by the lyrics: the last whole bar before the singing is counted, so it always agrees with the accents. `Lyrics` works out when that is and `Clicker` decides which bar.
+- Clicks and the counting go into a saved file once the song is over, so that a correction made halfway counts for all of it. `Lyrics` tells `SongRecorder` where the singing begins by input frame, again and again, because Music's position is a guess at first.
+- Quitting ends with `_exit` in an `atexit` handler: otherwise C++ takes MLX's globals apart while the worker still uses them, which crashed about every other time.
 - `rebuild()` replaces the engine and cuts off the song being saved, so avoid needless ones.
 
 ## Languages
@@ -70,6 +79,8 @@ English and Chinese (`zh-Hans`, `zh-Hant`), following the system. There's no set
 - About 700 MB from python-audio-separator's GitHub release, the only source. It must match the SHA-256 in `ModelLocation`, then it's converted to `~/Library/Application Support/Prism/Models/BS-Roformer-SW.safetensors`.
 - Two conversions of the same model differ in their bytes (the header's order varies), so never compare the converted file's hash or exact size. The weights alone are always `weightBytes`.
 - To move to a new model, change `source`, `digest`, `downloadBytes` and `weightBytes`, and **give the converted file a new name**: the app only checks that the file exists. A different architecture also needs a new config in `StemSeparation`.
+
+The metronome's model, Beat This! `small0`, is in the app: `BeatThis-small0.safetensors` is its checkpoint in half precision, with the names of its weights changed to match `BeatThis.swift`.
 
 ## Build and test
 

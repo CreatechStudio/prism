@@ -41,6 +41,7 @@ struct PrismPanel: View {
                     ForEach(Bindable(model.mixer).stems) { $stem in
                         StemRow(model: model, stem: $stem)
                     }
+                    MetronomeRow(model: model, metronome: model.metronome)
                 }
             }
             Footer(model: model)
@@ -455,7 +456,7 @@ private struct StemRow: View {
     }
 }
 
-private struct RowButton: View {
+struct RowButton: View {
     let symbol: String
     let active: Bool
     let tint: Color

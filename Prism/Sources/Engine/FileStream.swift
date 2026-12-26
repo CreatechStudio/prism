@@ -69,6 +69,7 @@ nonisolated final class AudioFileReader {
 nonisolated final class FileStream {
     private let reader: AudioFileReader
     private let streaming: StreamingSeparator
+    private let finder = BeatFinder()
     private var received = 0
     private var emitted = 0
     private var ended = false
@@ -85,25 +86,32 @@ nonisolated final class FileStream {
     func seek(to seconds: Double) {
         reader.seek(to: seconds)
         streaming.reset()
+        finder.reset()
         received = 0
         emitted = 0
         ended = false
     }
 
+    /// How much `next` has given out since the start or the last seek.
+    var position: Int { min(emitted, received) }
+
+    /// The beats up to there that haven't been given out yet, and any just after it.
+    func findBeats() -> [Beat] { finder.find(upTo: position) }
+
     /// The next stretch of every stem and the dry mix (`StreamingSeparator`'s channel order), or nil at the end.
     func next() throws -> [[Float]]? {
         let missing = streaming.plan.latency - streaming.pending
         if missing > 0 {
-            let block = ended ? [[], []] : try reader.read(missing)
+            var block = ended ? [[], []] : try reader.read(missing)
             received += block[0].count
             if block[0].count < missing {
                 // Past the end, silence pushes the last of the song through the model's lookahead.
                 ended = true
                 let silence = [Float](repeating: 0, count: missing - block[0].count)
-                streaming.append(left: block[0] + silence, right: block[1] + silence)
-            } else {
-                streaming.append(left: block[0], right: block[1])
+                block = block.map { $0 + silence }
             }
+            streaming.append(left: block[0], right: block[1])
+            finder.append(left: block[0], right: block[1])
         }
         if ended && emitted >= received { return nil }
         let failures = streaming.separator.failures

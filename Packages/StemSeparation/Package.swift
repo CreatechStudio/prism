@@ -12,7 +12,8 @@ let package = Package(
         .package(url: "https://github.com/ml-explore/mlx-swift", from: "0.32.3"),
     ],
     targets: [
-        .target(name: "StemSeparation", dependencies: [.product(name: "MLX", package: "mlx-swift")]),
+        .target(name: "StemSeparation", dependencies: [.product(name: "MLX", package: "mlx-swift")],
+                resources: [.copy("Resources/BeatThis-small0.safetensors")]),
         .testTarget(name: "StemSeparationTests", dependencies: ["StemSeparation"]),
     ]
 )

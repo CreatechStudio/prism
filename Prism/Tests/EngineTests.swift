@@ -220,6 +220,132 @@ import Testing
         try await keepGoing(until: { engine.hasFailed }) { device.turn(left: .init(repeating: 0.5, count: TestDevice.frames)) }
     }
 
+    // MARK: The metronome
+
+    /// Drums in bars of `meter`, with a bass drum on the first beat, speeding up along the way.
+    private func drums(meter: Int, bpm: (Double) -> Double, seconds: Double) throws -> (url: URL, beats: [Double]) {
+        var beats: [Double] = [], time = 0.4
+        while time < seconds { beats.append(time); time += 60 / bpm(time) }
+        var sound = [Float](repeating: 0, count: Int(seconds * 44_100))
+        for (i, beat) in beats.enumerated() {
+            let start = Int(beat * 44_100)
+            for n in 0 ..< min(8_000, sound.count - start) {
+                let t = Float(n) / 44_100
+                let kick = sin(2 * .pi * (55 * t + 2.5 * (1 - exp(-30 * t)))) * exp(-14 * t)
+                let snare = Float.random(in: -1...1) * exp(-30 * t)
+                sound[start + n] += i % meter == 0 ? 0.8 * kick + 0.1 * snare : 0.25 * snare
+            }
+        }
+        return (try TestFile.make(in: folder.url, seconds: seconds) { frame, _ in sound[frame] }, beats)
+    }
+
+    @Test func followsTheBeatAsItSpeedsUp() throws {
+        let meter = 4
+        let (url, played) = try drums(meter: meter, bpm: { $0 < 15 ? 100 : min(120, 100 + ($0 - 15)) }, seconds: 50)
+        let stream = FileStream(reader: try AudioFileReader(url), separator: .echo)
+        var found: [Beat] = []
+        while try stream.next() != nil { found += stream.findBeats() }
+        found.removeAll { $0.position > 49.5 * 44_100 }
+        // Once it has had a few bars to settle.
+        let settled = played.filter { $0 > 8 && $0 < 49 }
+        let near = settled.filter { beat in found.contains { abs($0.position / 44_100 - beat) < 0.03 } }
+        #expect(Double(near.count) > 0.95 * Double(settled.count))
+        #expect(abs(found.filter { $0.position > 8 * 44_100 }.count - played.filter { $0 > 8 && $0 < 49.5 }.count) <= 2)
+        let late = found.filter { $0.position > 15 * 44_100 && $0.isClear }
+        #expect(late.count { $0.meter == meter } > late.count * 9 / 10)
+        #expect(abs(late.last!.bpm - 120) < 4)
+        let firsts = late.filter { $0.places[meter] == 0 }.map { $0.position / 44_100 }
+        let right = firsts.filter { first in played.enumerated().contains { $0.offset % meter == 0 && abs($0.element - first) < 0.03 } }
+        #expect(right.count > firsts.count * 9 / 10)
+    }
+
+    @Test func staysQuietWithoutABeat() throws {
+        let url = try TestFile.make(in: folder.url, seconds: 20) { frame, _ in 0.3 * sin(Float(frame) * 0.03) * sin(Float(frame) * 0.00002) }
+        let stream = FileStream(reader: try AudioFileReader(url), separator: .echo)
+        while try stream.next() != nil {
+            let clear = stream.findBeats().filter(\.isClear)
+            #expect(clear.isEmpty)
+        }
+    }
+
+    /// The worker takes whatever has come in, which is more after a slow chunk.
+    @Test func resamplingLosesNothingHoweverTheSoundArrives() throws {
+        let resampler = try #require(StreamResampler(from: 48_000, to: 44_100, channels: 2))
+        var fed = 0, out: [Float] = []
+        for i in 0..<240 {
+            let count = (i * 7 % 20 + 1) * 512
+            let block = (0..<count).map { Float(0.5 * sin(Double(fed + $0) * 0.05)) }
+            out += resampler.process([block, block])[0]
+            fed += count
+        }
+        // It keeps a little for the next block, but no more as time goes by.
+        #expect(Double(fed) * 44_100 / 48_000 - Double(out.count) < 4_096)
+        // In a steady tone, each sample follows from the two before it.
+        let turn = Float(2 * cos(0.05 * 48_000 / 44_100))
+        #expect((2_000 ..< out.count - 1).allSatisfy { abs(out[$0 + 1] + out[$0 - 1] - turn * out[$0]) < 0.002 })
+    }
+
+    /// At another sample rate than the model's, so what it hears is converted on the way in and out.
+    @Test func liveClicksLandOnTheDrums() async throws {
+        let (url, _) = try drums(meter: 4, bpm: { _ in 120 }, seconds: 30), sound = try readAll(AudioFileReader(url))[0]
+        // Played a little fast, as 48 kHz: 131 beats a minute.
+        let device = TestDevice(sampleRate: 48_000), silence = [Float](repeating: 0, count: TestDevice.frames)
+        let engine = LiveEngine(tap: device, separator: .echo, plan: LatencyMode.balanced.plan)
+        defer { engine.stop() }
+        engine.clicker.set(ClickSettings(gain: 0.5))
+        engine.setFindsBeats(true)
+        for slot in 0..<engine.stemNames.count { engine.targetGains[slot] = 1 }
+        try engine.start()
+        // The drums only play on the left, so on the right there's nothing but clicks.
+        var drums: [Float] = [], clicks: [Float] = [], turn = 0
+        try await keepGoing(until: { turn * TestDevice.frames > sound.count - 1_000 }) {
+            for _ in 0..<4 where (turn + 1) * TestDevice.frames <= sound.count {
+                let played = device.turn(left: Array(sound[turn * TestDevice.frames ..< (turn + 1) * TestDevice.frames]), right: silence)
+                drums += zip(played.left, played.right).map { $0 - $1 }
+                clicks += played.right
+                turn += 1
+            }
+        }
+        func onsets(_ sound: [Float]) -> [Int] {
+            var last = -48_000
+            return sound.indices.filter { i in
+                guard abs(sound[i]) > 0.03, i - last > 12_000 else { return false }
+                last = i
+                return true
+            }
+        }
+        let hits = onsets(drums), heard = onsets(clicks).filter { $0 > drums.count / 2 }
+        #expect(heard.count > 5)
+        #expect(heard.allSatisfy { click in hits.contains { abs($0 - click) < 48_000 / 33 } })
+    }
+
+    @Test func theMetronomeCanBeTurnedOnWhileAFilePlays() async throws {
+        let (url, _) = try drums(meter: 4, bpm: { _ in 120 }, seconds: 30)
+        let (engine, device) = try play(url)
+        defer { engine.stop() }
+        try await keepGoing(until: { engine.filePosition > 4 }) { device.turn() }
+        #expect(engine.clicker.heard == nil)
+        engine.clicker.set(ClickSettings(gain: 1))
+        engine.setFindsBeats(true)
+        // At once, although seconds are already waiting to be played.
+        try await keepGoing(until: { engine.clicker.heard != nil }) { device.turn() }
+        #expect(engine.filePosition < 6)
+        engine.seek(to: 20)
+        try await keepGoing(until: { engine.filePosition > 25 }) { device.turn() }
+        #expect(engine.lastFirstBeat! > 22 && engine.lastFirstBeat! < 25.1)
+        #expect(engine.clicker.heard?.bpm == 120)
+    }
+
+    @Test func savesAFileWithTheMetronome() async throws {
+        let (url, _) = try drums(meter: 4, bpm: { _ in 120 }, seconds: 10), library = try TestFolder(), song = Song(title: "Song")
+        try await SongSaver.export(url, as: song, versions: [.acappella], clicks: ClickSettings(gain: 0.5), to: library.url, with: .echo) { _ in }
+        #expect(library.files == ["Song - A Cappella + Metronome.m4a"])
+        // `Echo` leaves nothing in the vocals, so what's there is the clicks.
+        let sound = try readAll(AudioFileReader(song.url(.acappella, in: library.url, withClicks: true)))[0]
+        #expect(sound.count == 441_000)
+        #expect(sound[220_500...].map(abs).max()! > 0.3)
+    }
+
     // MARK: Saving a file
 
     @Test func savesEveryVersionOfAFile() async throws {
@@ -268,22 +394,5 @@ import Testing
         let handle = try FileHandle(forWritingTo: url)
         try handle.truncate(atOffset: UInt64(seconds * 44_100 * 8))
         try handle.close()
-    }
-
-    /// The worker takes whatever has come in, which is more after a slow chunk.
-    @Test func resamplingLosesNothingHoweverTheSoundArrives() throws {
-        let resampler = try #require(StreamResampler(from: 48_000, to: 44_100, channels: 2))
-        var fed = 0, out: [Float] = []
-        for i in 0..<240 {
-            let count = (i * 7 % 20 + 1) * 512
-            let block = (0..<count).map { Float(0.5 * sin(Double(fed + $0) * 0.05)) }
-            out += resampler.process([block, block])[0]
-            fed += count
-        }
-        // It keeps a little for the next block, but no more as time goes by.
-        #expect(Double(fed) * 44_100 / 48_000 - Double(out.count) < 4_096)
-        // In a steady tone, each sample follows from the two before it.
-        let turn = Float(2 * cos(0.05 * 48_000 / 44_100))
-        #expect((2_000 ..< out.count - 1).allSatisfy { abs(out[$0 + 1] + out[$0 - 1] - turn * out[$0]) < 0.002 })
     }
 }

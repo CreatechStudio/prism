@@ -24,6 +24,14 @@ Unsung is made by Createch Intelligence and was called Prism up to version 1.1.1
 
 Every stem also has its own level, mute and solo. Save Mix keeps yours as a preset, for listening and for saving songs; Control-click it to delete it.
 
+## Metronome
+
+Turn on Metronome under the stems, and Unsung finds the beat of whatever is playing and clicks along, with a higher click on the first beat of each bar. It follows the tempo as it changes, and stays quiet while it isn't sure. Drag to set how loud the clicks are.
+
+It can get a song wrong, most often by hearing it twice as fast or slow, or by starting the bar on another beat. The button beside it corrects that: the time signature, half or double tempo, and where the bar begins, all for the song that's playing, and the timing of the clicks for every song.
+
+In the same place, Count In the Singing has a voice count the last bar before the singing starts, and again after a long break: one, two, three, four, as musicians hear it in their earphones. It needs the song's timed lyrics, so it works with Spotify and Apple Music.
+
 ## Saving songs
 
 Each time it opens, Unsung asks whether to save songs: every one, just this one, or none. To change that later, click the save button at the bottom of the panel, where you can also tick the presets to save, your own included. Songs go to `Music/Unsung` (`Music/Prism` if that folder is already there), or a folder you choose, as Apple Lossless files in a folder per song.
@@ -31,6 +39,8 @@ Each time it opens, Unsung asks whether to save songs: every one, just this one,
 - **Spotify and Apple Music:** each song is saved under its title once Unsung has heard it from start to finish. A song you joined partway or skipped around in isn't saved; Just This One offers to start it over.
 - **Other apps:** Unsung can't tell which song is playing, so each stretch of sound is saved under the time it started.
 - **Audio files:** drop a file on the window, or choose Open Audio File… in the source menu, to play it through Unsung, and Save Now to split the whole file at once.
+
+Tick Add the Metronome to save them with the clicks, and with the counting if that's on, as files of their own with `+ Metronome` in their names. Corrections you make while a song plays count for all of it.
 
 Unsung never replaces a file it has already saved.
 
@@ -50,7 +60,7 @@ This doesn't work with other apps yet.
 ## Good to know
 
 - Unsung works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, any other app you pick with Choose App… in the source menu, or every sound your Mac makes with All Mac Audio.
-- It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. With the lyrics open, Unsung may send LRCLIB a song's title, artist, album and length to look them up. It checks for updates once a day.
+- It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. With the lyrics or the metronome's options open, or while it counts in the singing, Unsung may send LRCLIB a song's title, artist, album and length to look them up. It checks for updates once a day.
 - It plays a few seconds behind the original: about 2 seconds (Responsive), 4 (Balanced) or 8 (Studio).
 - Closing the window leaves Unsung playing from the menu bar. To clear it from the Dock as well, turn on Hide Dock Icon When Window Is Closed in the ⋯ menu; Open Window in the same menu brings both back.
 - Unsung is in English and Chinese, Simplified and Traditional, and follows the Mac's language. Saved files keep their English names, so Unsung finds them again in any language.
@@ -60,6 +70,7 @@ This doesn't work with other apps yet.
 - Unsung taps the chosen app's audio (or the whole Mac's) with a Core Audio process tap, which mutes the original while Unsung plays its own mix.
 - `Packages/StemSeparation` splits the stream into six stems on the GPU with MLX: BS-Roformer, run a few seconds behind real time by `StreamingSeparator`. In Responsive and Balanced the model remembers what it made of the last six seconds instead of going over them again, so it can work in shorter steps.
 - The mixer applies the preset and each stem's level, mute and solo, and plays the result.
+- The metronome listens to the same few seconds ahead with [Beat This!](https://github.com/CPJKU/beat_this), a small model that comes with Unsung, and follows the tempo and the bars through what it hears.
 - On first run Unsung downloads the public BS-Roformer SW checkpoint (699 MB), checks its SHA-256 and converts it to MLX weights in `~/Library/Application Support/Prism/Models`.
 
 ## Build it yourself
