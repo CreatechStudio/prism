@@ -12,17 +12,17 @@ nonisolated enum LatencyMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .responsive: "Responsive"
-        case .balanced: "Balanced"
-        case .studio: "Studio"
+        case .responsive: String(localized: "Responsive")
+        case .balanced: String(localized: "Balanced")
+        case .studio: String(localized: "Studio")
         }
     }
 
     var detail: String {
         switch self {
-        case .responsive: "about 3 s behind, works the GPU hardest"
-        case .balanced: "about 5 s behind"
-        case .studio: "about 8 s behind, cleanest and lightest"
+        case .responsive: String(localized: "about 3 s behind, works the GPU hardest")
+        case .balanced: String(localized: "about 5 s behind")
+        case .studio: String(localized: "about 8 s behind, cleanest and lightest")
         }
     }
 
@@ -63,7 +63,7 @@ final class PrismModel {
             UserDefaults.standard.set(mode.rawValue, forKey: "mode")
             guard source.file == nil else { return }   // files always play at their best
             engine?.setPlan(mode.plan)
-            if engine != nil { perf.event("mode", "\(mode.title): \(mode.plan)") }
+            if engine != nil { perf.event("mode", "\(mode.rawValue): \(mode.plan)") }
         }
     }
     private(set) var stats: LiveEngine.Stats?
@@ -179,8 +179,8 @@ final class PrismModel {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.applicationBundle]
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        panel.message = "Choose an app to split"
-        panel.prompt = "Choose"
+        panel.message = String(localized: "Choose an app to split")
+        panel.prompt = String(localized: "Choose")
         NSApp.activate()
         guard panel.runModal() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier,
               id != Bundle.main.bundleIdentifier else { return }
@@ -199,7 +199,7 @@ final class PrismModel {
     func chooseFile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio]
-        panel.message = "Choose a song to split"
+        panel.message = String(localized: "Choose a song to split")
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         open(url)
@@ -323,7 +323,7 @@ final class PrismModel {
                 if damaged { try? FileManager.default.removeItem(at: ModelLocation.sw) }
                 await MainActor.run {
                     self.settingUp = false   // the download itself worked; show this in the normal panel
-                    self.status = .failed(damaged ? "Prism's model file was damaged, so it has been removed. Turn Prism on to download it again."
+                    self.status = .failed(damaged ? String(localized: "Prism's model file was damaged, so it has been removed. Turn Prism on to download it again.")
                                                   : error.localizedDescription)
                 }
             }
@@ -394,7 +394,7 @@ final class PrismModel {
         let processes = ProcessTap.processes(for: source.target)
         tappedProcesses = processes
         if source.target != .system && processes.isEmpty {
-            status = .waiting("Play something in \(source.name)")
+            status = .waiting(String(localized: "Play something in \(source.name)"))
             return
         }
         do {
@@ -463,7 +463,7 @@ final class PrismModel {
         if engine.hasFailed {
             engine.stop()
             self.engine = nil
-            status = .failed("Prism stopped because the GPU kept reporting errors. Turn Prism on to try again.")
+            status = .failed(String(localized: "Prism stopped because the GPU kept reporting errors. Turn Prism on to try again."))
             return
         }
         let latest = engine.stats

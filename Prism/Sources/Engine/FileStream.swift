@@ -6,14 +6,18 @@ import StemSeparation
 nonisolated final class AudioFileReader {
     struct Unreadable: LocalizedError {
         let name: String
-        var errorDescription: String? { "Prism couldn't open “\(name)”. It may be damaged, protected, or in a format macOS can't play." }
+        var errorDescription: String? {
+            String(localized: "Prism couldn't open “\(name)”. It may be damaged, protected, or in a format macOS can't play.")
+        }
     }
 
     /// The file opened, but gave out partway.
     struct Interrupted: LocalizedError {
         let name: String
         let cause: any Error
-        var errorDescription: String? { "Prism couldn't read the rest of “\(name)”. The file may be damaged, or its disk may have been disconnected." }
+        var errorDescription: String? {
+            String(localized: "Prism couldn't read the rest of “\(name)”. The file may be damaged, or its disk may have been disconnected.")
+        }
     }
 
     /// Seconds.

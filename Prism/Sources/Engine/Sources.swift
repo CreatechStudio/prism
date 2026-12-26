@@ -13,7 +13,7 @@ struct AudioSource: Identifiable, Hashable {
 
     static let spotify = AudioSource(id: NowPlaying.spotify, name: "Spotify", target: .apps([NowPlaying.spotify]),
                                      bundleID: NowPlaying.spotify)
-    static let system = AudioSource(id: "system", name: "All Mac Audio", target: .system, bundleID: nil)
+    static let system = AudioSource(id: "system", name: String(localized: "All Mac Audio"), target: .system, bundleID: nil)
 
     static func file(_ url: URL) -> AudioSource {
         AudioSource(id: url.path, name: url.deletingPathExtension().lastPathComponent, target: .pids([]), bundleID: nil, file: url)
@@ -33,7 +33,7 @@ struct AudioSource: Identifiable, Hashable {
         return NSWorkspace.shared.icon(forFile: url.path)
     }
 
-    private static let known = [("com.spotify.client", "Spotify"), ("com.apple.Music", "Music"), ("com.apple.Safari", "Safari"),
+    private static let known = [("com.spotify.client", "Spotify"), ("com.apple.Music", String(localized: "Music")), ("com.apple.Safari", "Safari"),
                                 ("com.google.Chrome", "Chrome"), ("company.thebrowser.Browser", "Arc"), ("com.tidal.desktop", "TIDAL"),
                                 ("com.deezer.deezer-desktop", "Deezer"), ("com.amazon.music", "Amazon Music")]
 

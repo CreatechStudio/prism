@@ -109,10 +109,10 @@ private struct NowPlayingHeader: View {
 
     private var subtitle: String {
         if let track = model.nowPlaying.track, !track.artist.isEmpty { return track.artist }
-        if model.source.file != nil { return "Audio file" }
-        if model.source.target == .system { return "Everything this Mac plays" }
+        if model.source.file != nil { return String(localized: "Audio file") }
+        if model.source.target == .system { return String(localized: "Everything this Mac plays") }
         // Only Spotify and Music say what they're playing; for other apps Prism can't tell.
-        return model.nowPlaying.supportsTransport ? "Nothing playing" : "Everything \(model.source.name) plays"
+        return model.nowPlaying.supportsTransport ? String(localized: "Nothing playing") : String(localized: "Everything \(model.source.name) plays")
     }
 }
 
@@ -241,7 +241,7 @@ private struct PresetStrip: View {
                             Image(systemName: preset.symbol)
                                 .font(.system(size: 15, weight: .medium))
                                 .frame(height: 18)
-                            Text(preset.title)
+                            Text(preset.name)
                                 .font(.system(size: 9, weight: .medium))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -302,7 +302,7 @@ private struct CustomPresets: View {
     private func chip(_ preset: Preset) -> some View {
         let selected = model.mixer.activePreset == preset
         return Button { model.mixer.apply(preset) } label: {
-            Text(preset.title)
+            Text(preset.name)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(selected ? .white : .primary)
                 .padding(.horizontal, 10)
@@ -314,7 +314,7 @@ private struct CustomPresets: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help("Control-click to delete")
         .contextMenu {
-            Button("Delete “\(preset.title)”", systemImage: "trash", role: .destructive) { model.deletePreset(preset) }
+            Button("Delete “\(preset.name)”", systemImage: "trash", role: .destructive) { model.deletePreset(preset) }
         }
     }
 }
@@ -442,9 +442,9 @@ private struct StemRow: View {
     }
 
     private var valueLabel: String {
-        if stem.soloed { return "Solo" }
+        if stem.soloed { return String(localized: "Solo") }
         // While dragging a muted stem, show the level it will come back at.
-        if !audible && dragStart == nil { return stem.muted ? "Muted" : "Off" }
+        if !audible && dragStart == nil { return stem.muted ? String(localized: "Muted") : String(localized: "Off") }
         let gain = stem.level * stem.level
         if gain >= 0.999 { return "0 dB" }
         if gain < 0.001 { return "−∞" }
@@ -457,7 +457,7 @@ private struct RowButton: View {
     let symbol: String
     let active: Bool
     let tint: Color
-    let help: String
+    let help: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {
@@ -515,7 +515,7 @@ private struct Footer: View {
             Menu {
                 Picker("Latency", selection: $model.mode) {
                     ForEach(LatencyMode.allCases) { mode in
-                        Text("\(mode.title) — \(mode.detail)").tag(mode)
+                        Text(verbatim: "\(mode.title) — \(mode.detail)").tag(mode)
                     }
                 }
                 .pickerStyle(.inline)
@@ -562,7 +562,7 @@ private struct Footer: View {
 
 private struct TransportButton: View {
     let symbol: String
-    let label: String
+    let label: LocalizedStringKey
     var large = false
     let action: () -> Void
 
@@ -610,32 +610,32 @@ private struct StatusLabel: View {
 
     private var text: String {
         switch model.status {
-        case .off: return "Off"
+        case .off: return String(localized: "Off")
         case .installing(let install):
             switch install.step {
-            case .downloading: return "Downloading \(Int(install.fraction * 100))%"
-            case .checking: return "Checking…"
-            case .preparing: return "Preparing…"
+            case .downloading: return String(localized: "Downloading \(Int(install.fraction * 100))%")
+            case .checking: return String(localized: "Checking…")
+            case .preparing: return String(localized: "Preparing…")
             }
-        case .loading: return "Loading model…"
+        case .loading: return String(localized: "Loading model…")
         case .waiting(let message): return message
-        case .failed: return "Couldn't start"
+        case .failed: return String(localized: "Couldn't start")
         case .live:
             if model.source.file != nil {
-                return !model.filePlaying ? "Paused" : model.stats?.playing == true ? "Playing" : "Separating…"
+                return !model.filePlaying ? String(localized: "Paused") : model.stats?.playing == true ? String(localized: "Playing") : String(localized: "Separating…")
             }
-            guard let stats = model.stats else { return "Listening" }
-            if model.nowPlaying.supportsTransport && !model.nowPlaying.isPlaying { return "Paused · \(model.mode.title)" }
-            if !stats.playing { return stats.receivingAudio ? "Separating…" : "Listening" }
-            return String(format: "%.1f s behind · %@", stats.latency, model.mode.title)
+            guard let stats = model.stats else { return String(localized: "Listening") }
+            if model.nowPlaying.supportsTransport && !model.nowPlaying.isPlaying { return String(localized: "Paused · \(model.mode.title)") }
+            if !stats.playing { return stats.receivingAudio ? String(localized: "Separating…") : String(localized: "Listening") }
+            return String(localized: "\(stats.latency, specifier: "%.1f") s behind · \(model.mode.title)")
         }
     }
 
     private var helpText: String {
         guard let stats = model.stats else { return "" }
-        return String(format: "Each %.1f s step takes %d ms to split (%.0f%% of real time). Playing through %@. Dropouts: %d.",
-                      Double(stats.plan.step) / 44_100, stats.chunkMilliseconds, stats.load * 100,
-                      model.engine?.outputDeviceName ?? "the speakers", stats.underruns)
+        let step = Double(stats.plan.step) / 44_100, load = Int((stats.load * 100).rounded())
+        let speakers = model.engine?.outputDeviceName ?? String(localized: "the speakers")
+        return String(localized: "Each \(step, specifier: "%.1f") s step takes \(stats.chunkMilliseconds) ms to split (\(load)% of real time). Playing through \(speakers). Dropouts: \(stats.underruns).")
     }
 }
 
@@ -661,7 +661,7 @@ private struct PermissionNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "lock.fill", tint: .orange,
-                   text: "Prism can't hear anything yet. If something is playing, allow Prism under Screen & System Audio Recording, then turn it off and on.")
+                   text: String(localized: "Prism can't hear anything yet. If something is playing, allow Prism under Screen & System Audio Recording, then turn it off and on."))
             Button("Open Privacy Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
             }
@@ -677,7 +677,7 @@ private struct AutomationNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "hand.raised.fill", tint: .orange,
-                   text: "Prism isn't allowed to control \(app), so play, pause and skip won't work. Allow it under Automation.")
+                   text: String(localized: "Prism isn't allowed to control \(app), so play, pause and skip won't work. Allow it under Automation."))
             Button("Open Automation Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
             }
@@ -693,7 +693,7 @@ private struct SavePrompt: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Notice(symbol: "square.and.arrow.down", tint: Palette.accent, text: "Save songs as they play? \(versions)")
+            Notice(symbol: "square.and.arrow.down", tint: Palette.accent, text: question)
             HStack {
                 Button("Every Song") { model.saver.save(.every) }
                 Button("Just This One") { model.saver.save(model.saver.thisSong) }
@@ -704,10 +704,10 @@ private struct SavePrompt: View {
         }
     }
 
-    private var versions: String {
-        let titles = model.mixer.presets.filter { model.saver.saveVersions.contains($0.id) }.map(\.title)
-        return titles.isEmpty ? "Choose the versions with the save button below."
-            : "You'll get \(titles.formatted(.list(type: .and))); change that with the save button below."
+    private var question: String {
+        let versions = model.mixer.presets.filter { model.saver.saveVersions.contains($0.id) }.map(\.name)
+        return versions.isEmpty ? String(localized: "Save songs as they play? Choose the versions with the save button below.")
+            : String(localized: "Save songs as they play? You'll get \(versions.formatted(.list(type: .and))); change that with the save button below.")
     }
 }
 
@@ -718,7 +718,7 @@ private struct StartOverNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "arrow.counterclockwise", tint: Palette.accent,
-                   text: "To save “\(title)”, Prism has to hear it from the start.")
+                   text: String(localized: "To save “\(title)”, Prism has to hear it from the start."))
             Button("Start Over") { model.saver.startOver() }
                 .buttonStyle(.glass)
                 .controlSize(.small)

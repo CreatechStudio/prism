@@ -70,38 +70,38 @@ struct SetupView: View {
     }
 
     private var title: String {
-        if case .failed = model.status { return "The download didn’t finish" }
-        if case .loading = model.status { return "Starting up" }
+        if case .failed = model.status { return String(localized: "The download didn’t finish") }
+        if case .loading = model.status { return String(localized: "Starting up") }
         switch install?.step {
-        case .checking: return "Checking the download"
-        case .preparing: return "Preparing"
-        default: return "Downloading"
+        case .checking: return String(localized: "Checking the download")
+        case .preparing: return String(localized: "Preparing")
+        default: return String(localized: "Downloading")
         }
     }
 
     private var message: String {
         if case .failed(let error) = model.status { return error }
         let size = ByteCountFormatter.string(fromByteCount: ModelLocation.downloadBytes, countStyle: .file)
-        return "Prism needs a one-time \(size) download to split music on your Mac."
+        return String(localized: "Prism needs a one-time \(size) download to split music on your Mac.")
     }
 
     private var amount: String {
         let size = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
-        guard let install, install.step == .downloading else { return "\(size(ModelLocation.downloadBytes)) downloaded" }
-        return "\(size(install.received)) of \(size(install.total))"
+        guard let install, install.step == .downloading else { return String(localized: "\(size(ModelLocation.downloadBytes)) downloaded") }
+        return String(localized: "\(size(install.received)) of \(size(install.total))")
     }
 
     private var timeLeft: String {
-        if case .loading = model.status { return "Almost done" }
+        if case .loading = model.status { return String(localized: "Almost done") }
         guard let install else { return "" }
-        guard install.step == .downloading else { return "A few seconds" }
-        guard let seconds = install.secondsLeft else { return "Estimating time…" }
+        guard install.step == .downloading else { return String(localized: "A few seconds") }
+        guard let seconds = install.secondsLeft else { return String(localized: "Estimating time…") }
         switch seconds {
-        case ..<10: return "A few seconds left"
-        case ..<50: return "Less than a minute left"
-        case ..<90: return "About a minute left"
-        case ..<5_400: return "About \(Int((seconds / 60).rounded())) minutes left"
-        default: return "About \(Int((seconds / 3_600).rounded())) hours left"
+        case ..<10: return String(localized: "A few seconds left")
+        case ..<50: return String(localized: "Less than a minute left")
+        case ..<90: return String(localized: "About a minute left")
+        case ..<5_400: return String(localized: "About \(Int((seconds / 60).rounded())) minutes left")
+        default: return String(localized: "About \(Int((seconds / 3_600).rounded())) hours left")
         }
     }
 }
@@ -125,7 +125,7 @@ private struct SetupBar: View {
         .animation(.easeOut(duration: 0.4), value: fraction)
         .accessibilityElement()
         .accessibilityLabel("Download progress")
-        .accessibilityValue(fraction.map { "\(Int($0 * 100)) percent" } ?? "Finishing")
+        .accessibilityValue(fraction.map { String(localized: "\(Int($0 * 100)) percent") } ?? String(localized: "Finishing"))
     }
 }
 

@@ -57,8 +57,8 @@ struct PerformanceView: View {
 }
 
 private struct Section<Content: View>: View {
-    let title: String
-    let caption: String?
+    let title: LocalizedStringKey
+    let caption: LocalizedStringKey?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -82,7 +82,7 @@ private struct Metrics: View {
                 Metric(title: "Typical chunk", value: ms(analysis.p50), detail: "of \(ms(analysis.step))")
                 Metric(title: "Slow chunks", value: ms(analysis.p95), detail: "95th percentile")
                 Metric(title: "Closest call", value: String(format: "%.2f s", analysis.minHeadroom),
-                       detail: analysis.underruns == 0 ? "no dropouts" : "\(analysis.underruns) dropout\(analysis.underruns == 1 ? "" : "s")",
+                       detail: analysis.underruns == 0 ? "no dropouts" : "\(analysis.underruns) dropouts",
                        warning: analysis.underruns > 0)
                 Metric(title: "Delay", value: String(format: "%.1f s", analysis.latency), detail: "behind the source")
             }
@@ -91,9 +91,9 @@ private struct Metrics: View {
 }
 
 private struct Metric: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
-    let detail: String
+    let detail: LocalizedStringKey
     var warning = false
 
     var body: some View {
@@ -119,10 +119,13 @@ private struct ChunkChart: View {
         let seconds: Double
     }
 
+    private static let graph = String(localized: "Graph build")
+    private static let other = String(localized: "Other")
+
     private var slices: [Slice] {
         chunks.enumerated().flatMap { index, chunk in
-            [("GPU", chunk.gpu), ("Graph build", chunk.graph),
-             ("Other", chunk.resampleIn + chunk.resampleOut + chunk.prepare + chunk.readback + chunk.assemble)]
+            [("GPU", chunk.gpu), (Self.graph, chunk.graph),
+             (Self.other, chunk.resampleIn + chunk.resampleOut + chunk.prepare + chunk.readback + chunk.assemble)]
                 .map { Slice(id: "\(chunk.id)-\($0.0)", chunk: index, stage: $0.0, seconds: $0.1) }
         }
     }
@@ -143,8 +146,8 @@ private struct ChunkChart: View {
                     }
             }
         }
-        .chartForegroundStyleScale(["GPU": Palette.accent, "Graph build": Palette.accent.opacity(0.45),
-                                    "Other": Color.secondary.opacity(0.5)])
+        .chartForegroundStyleScale(["GPU": Palette.accent, Self.graph: Palette.accent.opacity(0.45),
+                                    Self.other: Color.secondary.opacity(0.5)])
         .chartXAxis(.hidden)
         .chartYAxis { AxisMarks { value in
             AxisGridLine()

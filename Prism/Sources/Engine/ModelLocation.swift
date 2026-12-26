@@ -36,10 +36,10 @@ nonisolated enum ModelLocation {
         case space(needed: Int64)
         var errorDescription: String? {
             switch self {
-            case .corrupt: "The downloaded file was damaged."
-            case .server(let status): "The download server answered \(status). Try again in a minute."
+            case .corrupt: String(localized: "The downloaded file was damaged.")
+            case .server(let status): String(localized: "The download server answered \(status). Try again in a minute.")
             case .space(let needed):
-                "Prism needs \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) of free space to set up. Free up some space, then try again."
+                String(localized: "Prism needs \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) of free space to set up. Free up some space, then try again.")
             }
         }
     }

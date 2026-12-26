@@ -7,7 +7,10 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 | Path | What it does |
 |---|---|
 | `Prism/Sources/Main.swift` | Entry point. Also the command-line tools: `--bench`, `--live-test`, `--perf-report` |
-| `Engine/PrismModel.swift` | The app's state and nearly all its logic: on/off, sources, presets, saving, first-run setup, rebuilding the engine. Also `Stem`, `Preset` and `LatencyMode` |
+| `Engine/PrismModel.swift` | Turning on and off, sources, playing files, rebuilding the engine. Owns the classes below and passes word between them. Also `LatencyMode` |
+| `Engine/Mixer.swift` | The faders and presets, and the gains they make. `Stem` and `Preset` |
+| `Engine/SongSaver.swift` | Which songs to save, as what and where. Also Save Now, for files |
+| `Engine/ModelInstaller.swift` | Running the first-run download, and its progress |
 | `Engine/LiveEngine.swift` | Tap → ring buffer → worker (model) → ring buffer → real-time mixer |
 | `Engine/SongRecorder.swift` | Saving live audio song by song. `MixWriter` writes the files, `Song` names them |
 | `Engine/FileStream.swift` | Reading audio files, for playing and for Save Now |
@@ -17,21 +20,24 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 | `Engine/LyricsSources.swift` | Finding lyrics: Music's cache first, then LRCLIB |
 | `Engine/Sources.swift` | `AudioSource` and what the source menu lists |
 | `Engine/ModelLocation.swift` | Downloading, checking and converting the model |
-| `Audio/` | Core Audio: the process tap, property helpers, ring buffer |
+| `Audio/` | Core Audio: the process tap, property helpers, ring buffer. `OutputWatcher` notices a new output device or sample rate |
 | `UI/PrismPanel.swift` | The whole panel, shown in both the window and the menu bar |
 | `UI/SaveView.swift` | The save button and its popover |
 | `UI/LyricsPane.swift` | The lyrics beside the panel, drawn by MelismaKit |
+| `UI/LoginItem.swift` | Open at Login |
+| `Resources/*.xcstrings` | The Chinese translations |
+| `Tests/` | The app's tests |
 | `Promo/` | Tools for the launch film, compiled only with `PRISM_PROMO=PROMO` |
 | `Packages/StemSeparation` | BS-Roformer on MLX, streaming, and the PyTorch checkpoint reader |
 | `docs/appcast.xml` | The live Sparkle update feed. Pushing it to `main` offers the update to everyone |
 | `site/`, the rest of `docs/` | The original author's website. Not ours to deploy; the app doesn't read it |
 
-`Engine/`, `Audio/`, `UI/` and `Promo/` are under `Prism/Sources/`.
+`Engine/`, `Audio/`, `UI/` and `Promo/` are under `Prism/Sources/`; `Resources/` and `Tests/` are under `Prism/`.
 
 ## How it behaves
 
 - Types are `MainActor` by default (`SWIFT_DEFAULT_ACTOR_ISOLATION`), so anything used off the main actor is marked `nonisolated`.
-- Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `PrismModel.applyGains` (listening) must agree.
+- Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `Mixer.gains(for:)` (listening) must agree.
 - Original plays the dry mix (`bypass`), not the sum of the stems.
 - Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode` and `hidesOriginal` (on by default) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Prism asks at every launch.
 - The bundle ID was `com.mattfalconer.Prism` up to 1.1.9. `Main.importOldSettings` copies the settings from there on the first launch; macOS asks for the permissions again.
@@ -42,7 +48,17 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 - Only Spotify and Music say what's playing (`supportsTransport`). For other apps, each stretch of sound is one recording.
 - A tap's mute only reaches the speakers. Every other tap, and ScreenCaptureKit, still gets the original, whatever the mute behaviour or output device (measured on macOS 27.4). What they get is after the app's own volume, which is why `MusicVolume` turns Music down to 2 and `LiveEngine.turnedUp` makes up for it. Music's gain is exactly (volume − 1) / 99; Spotify's hasn't been measured.
 - An app's sound may come from a helper with an unrelated bundle ID (WebKit's GPU process, say). `ProcessTap.processes` also matches by responsible process, through a private API looked up with `dlsym`.
+- After an MLX failure there's no result to read, and trying crashes: `ChunkSeparator` checks for an error first and gives back silence.
 - `rebuild()` replaces the engine and cuts off the song being saved, so avoid needless ones.
+
+## Languages
+
+English and Chinese (`zh-Hans`, `zh-Hant`), following the system. There's no setting for it, on purpose.
+
+- Text in a SwiftUI literal is translated by itself; a plain `String` needs `String(localized:)`. Add both translations to `Localizable.xcstrings`: `TranslationTests` fails if one is missing, but can't see text that isn't in the catalog. `xcodebuild -exportLocalizations` lists everything that should be.
+- Show `Preset.name`. `Preset.title` stays in English because it names the saved files.
+- Names of system settings must match Apple's own; look them up in the `.loctable` files under `/System/Library`.
+- To see a test copy in Chinese, open it with `--args -AppleLanguages "(zh-Hans)"`.
 
 ## The model
 
@@ -66,7 +82,7 @@ open -g -n ../.build/Dev/Build/Products/Debug/Prism.app --args --on
 - Afterwards: quit it, `defaults delete com.createchstudio.prismdev`, and delete `.build/Dev`.
 - To test the first-run download, set `PRISM_MODEL_DIR` to an empty folder. The normal folder is shared with the installed app.
 - After changing anything `Promo/` uses, build once more with `PRISM_PROMO=PROMO`.
-- The app has no unit tests. `SongRecorder.swift` depends only on `Preset`, so it can be compiled on its own with a small `main.swift` (`swiftc -enable-bare-slash-regex`) and fed blocks of samples.
+- Run the tests with the same command, `test` in place of `build`. They compile the app's sources instead of running inside the app, use `Echo` in place of the model and `TestDevice` in place of the speakers, and make no sound. Don't make a `PrismModel` in them: it talks to the real players and speakers.
 - `--bench <audio>` checks the model without playing a sound.
 - A test copy needs its own audio-capture permission before it can hear another app.
 

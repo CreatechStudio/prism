@@ -135,8 +135,8 @@ private struct LRCLIBNote: View {
     @State private var showsNote = false
 
     private var note: String {
-        "These lyrics are from LRCLIB, a public collection, so the words or their timing may be wrong."
-            + (fromMusic ? " To get Apple's own, open the lyrics in Music." : "")
+        let warning = String(localized: "These lyrics are from LRCLIB, a public collection, so the words or their timing may be wrong.")
+        return fromMusic ? warning + " " + String(localized: "To get Apple's own, open the lyrics in Music.") : warning
     }
 
     var body: some View {

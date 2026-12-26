@@ -1,0 +1,52 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAppleEventsUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prism shows what's playing in Spotify or Music, and plays, pauses and skips from its window."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prism 会显示“音乐”或 Spotify 正在播放的歌曲，并可在自己的窗口中播放、暂停和切歌。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prism 會顯示「音樂」或 Spotify 正在播放的歌曲，並可在自己的視窗中播放、暫停和切歌。"
+          }
+        }
+      }
+    },
+    "NSAudioCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prism listens to the app you choose so it can split its music into stems as it plays."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prism 会聆听你选择的 App，以便在播放时将其中的音乐分离成各个声部。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prism 會聆聽你選擇的 App，以便在播放時將其中的音樂分離成各個聲部。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

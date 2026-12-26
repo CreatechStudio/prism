@@ -10,10 +10,10 @@ enum ReportProblem {
         let os = ProcessInfo.processInfo.operatingSystemVersion
         let memory = ProcessInfo.processInfo.physicalMemory / 1_073_741_824
         let body = """
-        **What happened?**
+        **\(String(localized: "What happened?"))**
 
 
-        **What were you listening to, and in which app?**
+        **\(String(localized: "What were you listening to, and in which app?"))**
 
 
         ---

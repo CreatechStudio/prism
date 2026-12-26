@@ -4,12 +4,12 @@ import CoreAudio
 import Foundation
 
 struct CoreAudioError: LocalizedError {
-    let what: String
+    let what: LocalizedStringResource
     let status: OSStatus
-    var errorDescription: String? { "\(what) failed (\(status))" }
+    var errorDescription: String? { String(localized: "\(String(localized: what)) failed (\(status))") }
 }
 
-nonisolated func check(_ status: OSStatus, _ what: String) throws {
+nonisolated func check(_ status: OSStatus, _ what: LocalizedStringResource) throws {
     guard status == noErr else { throw CoreAudioError(what: what, status: status) }
 }
 

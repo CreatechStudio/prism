@@ -12,12 +12,12 @@ struct Stem: Identifiable, Equatable {
     var soloed = false
 
     static let catalogue: [Stem] = [
-        Stem(id: "vocals", title: "Vocals", symbol: "music.mic", color: Color(hex: 0xFF375F)),
-        Stem(id: "drums", title: "Drums", symbol: "metronome", color: Color(hex: 0xFFD60A)),
-        Stem(id: "bass", title: "Bass", symbol: "waveform.path", color: Color(hex: 0x5E5CE6)),
-        Stem(id: "guitar", title: "Guitar", symbol: "guitars", color: Color(hex: 0xFF9F0A)),
-        Stem(id: "piano", title: "Keys", symbol: "pianokeys", color: Color(hex: 0x66D4CF)),
-        Stem(id: "other", title: "Other", symbol: "sparkles", color: Color(hex: 0x30B0C7)),
+        Stem(id: "vocals", title: String(localized: "Vocals"), symbol: "music.mic", color: Color(hex: 0xFF375F)),
+        Stem(id: "drums", title: String(localized: "Drums"), symbol: "metronome", color: Color(hex: 0xFFD60A)),
+        Stem(id: "bass", title: String(localized: "Bass"), symbol: "waveform.path", color: Color(hex: 0x5E5CE6)),
+        Stem(id: "guitar", title: String(localized: "Guitar"), symbol: "guitars", color: Color(hex: 0xFF9F0A)),
+        Stem(id: "piano", title: String(localized: "Keys"), symbol: "pianokeys", color: Color(hex: 0x66D4CF)),
+        Stem(id: "other", title: String(localized: "Other"), symbol: "sparkles", color: Color(hex: 0x30B0C7)),
     ]
 }
 
@@ -30,6 +30,7 @@ nonisolated struct Preset: Identifiable, Hashable, Codable, Sendable {
     }
 
     let id: String
+    /// In English for Prism's own, because it also names the saved files: those mustn't change with the language.
     let title: String
     let symbol: String
     /// By stem; one that isn't here is at unity.
@@ -45,6 +46,18 @@ nonisolated struct Preset: Identifiable, Hashable, Codable, Sendable {
     static let rhythm = Preset(id: "rhythm", title: "Rhythm", symbol: "metronome",
                                faders: muting(["vocals", "guitar", "piano", "other"]))
     static let builtIn = [original, instrumental, karaoke, acappella, rhythm]
+
+    /// The title to show.
+    var name: String {
+        switch self {
+        case .original: String(localized: "Original")
+        case .instrumental: String(localized: "Instrumental")
+        case .karaoke: String(localized: "Karaoke")
+        case .acappella: String(localized: "A Cappella")
+        case .rhythm: String(localized: "Rhythm")
+        default: title
+        }
+    }
 
     private static func muting(_ stems: [String]) -> [String: Fader] {
         Dictionary(uniqueKeysWithValues: stems.map { ($0, Fader(muted: true)) })
@@ -118,7 +131,8 @@ final class Mixer {
 
     /// The preset already called `name`, ignoring case (as file names do).
     func preset(named name: String) -> Preset? {
-        presets.first { $0.title.caseInsensitiveCompare(Self.presetName(name)) == .orderedSame }
+        let name = Self.presetName(name)
+        return presets.first { [$0.title, $0.name].contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
     }
 
     /// Presets name saved files, so their names have to work there.

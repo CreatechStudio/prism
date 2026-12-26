@@ -46,7 +46,7 @@ private struct SaveOptions: View {
                     Toggle(isOn: Binding(get: { model.saver.saveVersions.contains(version.id) }, set: { on in
                         if on { model.saver.saveVersions.insert(version.id) } else { model.saver.saveVersions.remove(version.id) }
                     })) {
-                        Label(version.title, systemImage: version.symbol)
+                        Label(version.name, systemImage: version.symbol)
                     }
                 }
             }
@@ -90,17 +90,18 @@ private struct SaveOptions: View {
     }
 
     private var explanation: String {
-        if model.source.file != nil { return "The whole file is split at once, faster than it plays." }
+        if model.source.file != nil { return String(localized: "The whole file is split at once, faster than it plays.") }
         if case .one(let song) = model.saver.saving {
             if !model.nowPlaying.supportsTransport {
-                return "Prism can't tell which song \(model.source.name) is playing, so it saves until the sound stops, then turns saving off."
+                return String(localized: "Prism can't tell which song \(model.source.name) is playing, so it saves until the sound stops, then turns saving off.")
             }
-            return "\(song.map { "“\($0.title)”" } ?? "The next song") is saved once Prism has heard it from start to finish. Then saving turns off."
+            guard let song else { return String(localized: "The next song is saved once Prism has heard it from start to finish. Then saving turns off.") }
+            return String(localized: "“\(song.title)” is saved once Prism has heard it from start to finish. Then saving turns off.")
         }
         if model.nowPlaying.supportsTransport {
-            return "A song is saved once Prism has heard it from start to finish. Pausing is fine; skipping around in it isn't."
+            return String(localized: "A song is saved once Prism has heard it from start to finish. Pausing is fine; skipping around in it isn't.")
         }
-        return "Prism can't tell which song \(model.source.name) is playing, so it saves each stretch of sound under the time it started."
+        return String(localized: "Prism can't tell which song \(model.source.name) is playing, so it saves each stretch of sound under the time it started.")
     }
 
     private var status: String? {
@@ -108,12 +109,12 @@ private struct SaveOptions: View {
         switch model.saver.saveStatus {
         case .waiting:
             guard model.source.file == nil, model.status == .live, model.saver.saving != .off, !model.saver.saveVersions.isEmpty else { return nil }
-            if case .one(let song?) = model.saver.saving { return "Waiting for “\(song.title)” to start" }
-            return model.nowPlaying.supportsTransport ? "Waiting for the next song to start" : "Waiting for sound"
-        case .saving(let title): return "Saving “\(title)”…"
-        case .alreadySaved(let title): return "“\(title)” is already saved"
-        case .saved(let title): return "Saved “\(title)”"
-        case .failed(let message): return "Couldn't save: \(message)"
+            if case .one(let song?) = model.saver.saving { return String(localized: "Waiting for “\(song.title)” to start") }
+            return model.nowPlaying.supportsTransport ? String(localized: "Waiting for the next song to start") : String(localized: "Waiting for sound")
+        case .saving(let title): return String(localized: "Saving “\(title)”…")
+        case .alreadySaved(let title): return String(localized: "“\(title)” is already saved")
+        case .saved(let title): return String(localized: "Saved “\(title)”")
+        case .failed(let message): return String(localized: "Couldn't save: \(message)")
         }
     }
 
@@ -129,7 +130,7 @@ private struct SaveOptions: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.directoryURL = model.saver.saveFolder
-        panel.prompt = "Choose"
+        panel.prompt = String(localized: "Choose")
         NSApp.activate()
         if panel.runModal() == .OK, let url = panel.url { model.saver.saveFolder = url }
     }

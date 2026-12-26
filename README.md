@@ -49,6 +49,7 @@ This doesn't work with other apps yet.
 - It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. With the lyrics open, Prism may send LRCLIB a song's title, artist, album and length to look them up. It checks for updates once a day.
 - It plays a few seconds behind the original: about 3 seconds (Responsive), 5 (Balanced) or 8 (Studio).
 - Closing the window leaves Prism playing from the menu bar. To clear it from the Dock as well, turn on Hide Dock Icon When Window Is Closed in the ⋯ menu; Open Window in the same menu brings both back.
+- Prism is in English and Chinese, Simplified and Traditional, and follows the Mac's language. Saved files keep their English names, so Prism finds them again in any language.
 
 ## How it works
 
@@ -69,6 +70,8 @@ open Prism.xcodeproj
 ```
 
 Then run: no Apple Developer account is needed. The first time Prism listens to an app, macOS asks for permission to capture its audio.
+
+To run the tests, press ⌘U. They play no sound and need no model.
 
 `Packages/StemSeparation` is a standalone Swift package. Its tests that need the model read file paths from environment variables; see the top of `StemSeparationTests.swift`.
 

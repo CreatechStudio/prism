@@ -51,7 +51,7 @@ nonisolated final class ProcessTap: @unchecked Sendable {
         guard let outputUID = AudioObjects.uid(output) else {
             throw CoreAudioError(what: "Finding the output device", status: -1)
         }
-        outputDeviceName = AudioObjects.name(output) ?? "Output"
+        outputDeviceName = AudioObjects.name(output) ?? String(localized: "Output")
         outputDeviceID = output
         // Tap what the processes send to the output device's first stream, in its own channel layout,
         // and read the front pair. A stereo mixdown would scale it: on a multichannel device (the

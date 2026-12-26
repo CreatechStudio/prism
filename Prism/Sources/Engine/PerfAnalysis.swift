@@ -97,68 +97,75 @@ struct PerfAnalysis {
     var findings: [Finding] {
         let s = self
         var out: [Finding] = []
+        func add(_ severity: Finding.Severity, _ title: LocalizedStringResource, _ detail: LocalizedStringResource) {
+            out.append(.init(severity: severity, title: String(localized: title), detail: String(localized: detail)))
+        }
         let ms = { (x: Double) in "\(Int((x * 1000).rounded())) ms" }
         let total = s.stages.map(\.seconds).reduce(0, +)
         let share = { (name: String) in (s.stages.first { $0.name == name }?.seconds ?? 0) / max(total, 1e-9) }
 
         if s.underruns > 0 || s.lateChunks > 0 {
-            out.append(.init(severity: .warning, title: "\(max(s.underruns, s.lateChunks)) dropout\(max(s.underruns, s.lateChunks) == 1 ? "" : "s")",
-                             detail: "The slowest chunk took \(ms(s.worst)) against a \(ms(s.step)) step. Each dropout makes Prism buffer more, so they get rarer, at the cost of delay."))
+            add(.warning, "\(max(s.underruns, s.lateChunks)) dropouts",
+                "The slowest chunk took \(ms(s.worst)) against a \(ms(s.step)) step. Each dropout makes Prism buffer more, so they get rarer, at the cost of delay.")
         } else {
-            out.append(.init(severity: .good, title: "No dropouts",
-                             detail: "Closest call: \(String(format: "%.2f", s.minHeadroom)) s of audio still buffered when a chunk landed."))
+            add(.good, "No dropouts",
+                "Closest call: \(s.minHeadroom, specifier: "%.2f") s of audio still buffered when a chunk landed.")
         }
 
         let load = s.p50 / s.step
         if s.p95 > s.step * 0.8 {
-            out.append(.init(severity: .warning, title: "Running at the limit",
-                             detail: "Slow chunks (\(ms(s.p95)), 95th percentile) use most of the \(ms(s.step)) step. A mode with a longer step would have more slack."))
+            add(.warning, "Running at the limit",
+                "Slow chunks (\(ms(s.p95)), 95th percentile) use most of the \(ms(s.step)) step. A mode with a longer step would have more slack.")
         } else {
-            out.append(.init(severity: load > 0.5 ? .note : .good, title: "\(Int(load * 100))% of the time budget",
-                             detail: "A typical chunk takes \(ms(s.p50)); slow ones \(ms(s.p95)); the best \(ms(s.best))."))
+            add(load > 0.5 ? .note : .good, "\(Int(load * 100))% of the time budget",
+                "A typical chunk takes \(ms(s.p50)); slow ones \(ms(s.p95)); the best \(ms(s.best)).")
         }
 
         if let other = s.otherGPU, other > 0.25 {
-            var detail = "Other apps kept the GPU about \(Int(other * 100))% busy"
-            detail += s.topGPUApps.isEmpty ? "." : " (" + s.topGPUApps.map { "\($0.name) \(Int($0.share * 100))%" }.joined(separator: ", ") + ")."
+            let busy = Int(other * 100)
+            let apps = s.topGPUApps.map { "\($0.name) \(Int($0.share * 100))%" }.joined(separator: ", ")
+            var detail = apps.isEmpty ? String(localized: "Other apps kept the GPU about \(busy)% busy.")
+                : String(localized: "Other apps kept the GPU about \(busy)% busy (\(apps)).")
             if let slowdown = s.contentionSlowdown, slowdown > 1.2 {
-                detail += " Chunks ran \(String(format: "%.1f", slowdown))× slower while they did, so this is most of the variability."
+                detail += " " + String(localized: "Chunks ran \(slowdown, specifier: "%.1f")× slower while they did, so this is most of the variability.")
             }
-            out.append(.init(severity: .note, title: "Sharing the GPU", detail: detail))
+            out.append(.init(severity: .note, title: String(localized: "Sharing the GPU"), detail: detail))
         }
 
         if share("Graph build") > 0.12 {
             let graph = s.stages.first { $0.name == "Graph build" }!.seconds
-            out.append(.init(severity: .note, title: "Graph building costs \(ms(graph))",
-                             detail: "MLX rebuilds the model's graph on the CPU every chunk. Compiling the forward pass once (MLX compile) could save most of this."))
+            add(.note, "Graph building costs \(ms(graph))",
+                "MLX rebuilds the model's graph on the CPU every chunk. Compiling the forward pass once (MLX compile) could save most of this.")
         }
         let cpuSide = share("Resampling") + share("Copies & crossfade")
         if cpuSide > 0.1 {
-            out.append(.init(severity: .note, title: "\(Int(cpuSide * 100))% outside the model",
-                             detail: "Resampling and copying are a noticeable slice; running the output at 44.1 kHz or vectorising the copies would trim it."))
+            add(.note, "\(Int(cpuSide * 100))% outside the model",
+                "Resampling and copying are a noticeable slice; running the output at 44.1 kHz or vectorising the copies would trim it.")
         }
         if s.p95 > s.p50 * 1.6 {
-            out.append(.init(severity: .note, title: "Uneven chunk times",
-                             detail: "Slow chunks take \(String(format: "%.1f", s.p95 / s.p50))× as long as typical ones. Prism has to buffer for the slow ones, so steadier chunks would mean less delay."))
+            add(.note, "Uneven chunk times",
+                "Slow chunks take \(s.p95 / s.p50, specifier: "%.1f")× as long as typical ones. Prism has to buffer for the slow ones, so steadier chunks would mean less delay.")
         }
         if s.thermalTrouble > 0.05 {
-            out.append(.init(severity: .warning, title: "Thermal throttling",
-                             detail: "The Mac reported serious heat \(Int(s.thermalTrouble * 100))% of the time, which slows the GPU."))
+            add(.warning, "Thermal throttling",
+                "The Mac reported serious heat \(Int(s.thermalTrouble * 100))% of the time, which slows the GPU.")
         }
         if s.lowPower {
-            out.append(.init(severity: .warning, title: "Low Power Mode", detail: "Low Power Mode caps the GPU; chunks will run slower."))
+            add(.warning, "Low Power Mode",
+                "Low Power Mode caps the GPU; chunks will run slower.")
         }
         if s.overloads > 0 || s.lateCallbacks > 0 {
             let f = { (x: Double) in String(format: "%.1f ms", x * 1000) }
             let waited = s.callbackPeakCPU < s.callbackPeak * 0.3
-            out.append(.init(severity: s.overloads > 0 ? .warning : .note,
-                             title: s.overloads > 0 ? "\(s.overloads) audio glitch\(s.overloads == 1 ? "" : "es")" : "\(s.lateCallbacks) late audio callback\(s.lateCallbacks == 1 ? "" : "s")",
-                             detail: "The slowest callback took \(f(s.callbackPeak)) of its \(f(s.callbackBudget)) buffer but only used \(f(s.callbackPeakCPU)) of CPU"
-                                 + (waited ? ": the system kept the audio thread waiting, so this is load on the Mac rather than Prism's code." : ".")))
+            add(s.overloads > 0 ? .warning : .note,
+                s.overloads > 0 ? "\(s.overloads) audio glitches" : "\(s.lateCallbacks) late audio callbacks",
+                waited
+                    ? "The slowest callback took \(f(s.callbackPeak)) of its \(f(s.callbackBudget)) buffer but only used \(f(s.callbackPeakCPU)) of CPU: the system kept the audio thread waiting, so this is load on the Mac rather than Prism's code."
+                    : "The slowest callback took \(f(s.callbackPeak)) of its \(f(s.callbackBudget)) buffer but only used \(f(s.callbackPeakCPU)) of CPU.")
         }
         if s.catchUpChunks > 0 {
-            out.append(.init(severity: .note, title: "Caught up \(s.catchUpChunks) time\(s.catchUpChunks == 1 ? "" : "s")",
-                             detail: "When input piled up, a chunk emitted extra audio to catch up instead of dropping out."))
+            add(.note, "Caught up \(s.catchUpChunks) times",
+                "When input piled up, a chunk emitted extra audio to catch up instead of dropping out.")
         }
         return out.sorted { $0.severity > $1.severity }
     }

@@ -164,7 +164,7 @@ final class SongSaver {
     }
 
     private struct SeparationFailed: LocalizedError {
-        var errorDescription: String? { "The GPU reported an error, so the file wasn't saved. Try again." }
+        var errorDescription: String? { String(localized: "The GPU reported an error, so the file wasn't saved. Try again.") }
     }
 }
 

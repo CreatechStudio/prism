@@ -24,7 +24,7 @@ nonisolated final class SpeakerOutput: AudioIO, @unchecked Sendable {
     var deviceID: AudioObjectID { outputDeviceID }
     private let engine = AVAudioEngine()
 
-    init() { outputDeviceName = AudioObjects.name(outputDeviceID) ?? "Output" }
+    init() { outputDeviceName = AudioObjects.name(outputDeviceID) ?? String(localized: "Output") }
 
     func start(_ render: @escaping ProcessTap.Render) throws {
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
