@@ -72,6 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         Self.model.restoreMusicVolumeNow()
         Self.model.finishSaving()
+        // On the way out C++ takes MLX's globals apart while the model may still be running on another thread, which
+        // crashes. The last handler added runs first, so this ends Unsung before that; everything is saved by now.
+        atexit {
+            fflush(nil)
+            _exit(0)
+        }
     }
 
     /// Closing the window keeps the music flowing; Unsung quits only when asked.
