@@ -234,7 +234,7 @@ private struct MaskEstimator {
 
 /// Band-Split RoFormer (Lu et al., 2023) for music source separation, ported from
 /// mlx-audio-separator's MLX implementation (MIT).
-final class BSRoformer {
+final class BSRoformer: StemModel {
     let config: BSRoformerConfig
     private let spectral: SpectralTransform
     private let bandSplit: [(norm: L2Norm, linear: Linear)]

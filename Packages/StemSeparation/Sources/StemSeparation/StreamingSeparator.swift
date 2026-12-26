@@ -26,10 +26,16 @@ public enum ComputePrecision: String, Sendable, CaseIterable {
     }
 }
 
+/// What `ChunkSeparator` runs: BS-Roformer, or something simple for testing the code around it.
+public protocol StemModel {
+    /// `(batch, channels, samples)` in; `(batch, stems, channels, samples)` out, only the samples in `output` if given.
+    func callAsFunction(_ audio: MLXArray, output: Range<Int>?) -> MLXArray
+}
+
 /// Runs BS-Roformer on one stretch of 44.1 kHz stereo at a time, for callers that schedule their own chunks.
 public final class ChunkSeparator: @unchecked Sendable {
     public let config: BSRoformerConfig
-    private let model: BSRoformer
+    private let model: any StemModel
 
     public init(weights url: URL, config: BSRoformerConfig = .sw, precision: ComputePrecision = .float32) throws {
         self.config = config
@@ -37,6 +43,12 @@ public final class ChunkSeparator: @unchecked Sendable {
         var weights = try loadArrays(url: url).mapValues { $0.dtype == dtype ? $0 : $0.asType(dtype) }
         if let bits = precision.bits { weights = quantizeLinears(weights, bits: bits) }
         model = try BSRoformer(weights: weights, config: config)
+    }
+
+    /// Runs `model` in place of BS-Roformer.
+    public init(config: BSRoformerConfig = .sw, model: any StemModel) {
+        self.config = config
+        self.model = model
     }
 
     public var stemCount: Int { config.instruments.count }
@@ -92,11 +104,12 @@ public final class ChunkSeparator: @unchecked Sendable {
         var built = prepared, evaluated = prepared
         var values: [Float]
         do {
-            values = try withError {
+            values = try withError { error in
                 let output = range.map { model(mix.expandedDimensions(axis: 0), output: $0)[0] }
-                    ?? model(mix.expandedDimensions(axis: 0))[0, 0..., 0..., 0 ..< count]
+                    ?? model(mix.expandedDimensions(axis: 0), output: nil)[0, 0..., 0..., 0 ..< count]
                 built = clock.now
                 eval(output)
+                try error.check()   // there's nothing to read after a failure, and trying crashes
                 evaluated = clock.now
                 return output.asArray(Float.self)
             }
