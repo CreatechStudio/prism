@@ -39,8 +39,11 @@ codesign --verify --deep --strict "$APP"
 
 echo "▸ Packaging"
 rm -f "$DIST/Unsung-$VERSION.zip" "$DIST/Unsung-$VERSION.dmg"
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/Unsung-$VERSION.zip"
+# Named Prism.app inside: copies up to 1.1.9 have another bundle ID, so the name is all their updater knows it by.
 STAGE=$(mktemp -d)
+ditto "$APP" "$STAGE/Prism.app"
+ditto -c -k --sequesterRsrc --keepParent "$STAGE/Prism.app" "$DIST/Unsung-$VERSION.zip"
+rm -rf "$STAGE/Prism.app"
 cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
 # hdiutil now and then fails for no lasting reason ("Resource busy"), so it gets a few tries.
 for try in 1 2 3; do

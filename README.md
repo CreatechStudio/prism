@@ -8,7 +8,7 @@ Unsung is a realtime stem-splitter for Mac, allowing you to take vocals out of a
 
 **[Download Unsung for Mac](https://github.com/CreatechStudio/unsung/releases/latest/download/Unsung.dmg)** · macOS 26 or later · Apple silicon
 
-Unsung is made by CreatechStudio and was called Prism up to version 1.1.10. It began as a fork of [Matt Falconer's Prism](https://github.com/mattfalconer/prism), and adds saving songs, opening audio files and lyrics that keep time with what you hear. It isn't notarized by Apple, so the first time macOS refuses to open it, go to System Settings › Privacy & Security and choose Open Anyway.
+Unsung is made by Createch Intelligence and was called Prism up to version 1.1.10. It began as a fork of [Matt Falconer's Prism](https://github.com/mattfalconer/prism), and adds saving songs, opening audio files and lyrics that keep time with what you hear. It isn't notarized by Apple, so the first time macOS refuses to open it, go to System Settings › Privacy & Security and choose Open Anyway.
 
 ## Presets
 

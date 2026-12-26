@@ -2,7 +2,7 @@
 
 A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that taps another app's audio, splits it into six stems on the GPU a few seconds behind real time, and plays its own mix. It began as CreatechStudio's fork of mattfalconer/prism: `origin` is ours, `upstream` is the original. Never push to `upstream`.
 
-It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), the model and log folders, the signing certificate, the Sparkle key and the code's own names (`PrismModel`, the `Prism/` folder and scheme) keep the old name: installed copies depend on the first ones, and nobody sees the rest. The GitHub repository moved from `CreatechStudio/prism` to `CreatechStudio/unsung`. Copies up to 1.1.10 still look for updates at the old address, which GitHub redirects, so never make a new repository called `prism` there: that would cut them off.
+It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), the model and log folders, the signing certificate, the Sparkle key and the code's own names (`PrismModel`, the `Prism/` folder and scheme) keep the old name: installed copies depend on the first ones, and nobody sees the rest. The GitHub repository moved from `CreatechStudio/prism` to `CreatechStudio/unsung`. Copies up to 1.1.10 still look for updates at the old address, which GitHub redirects, so never make a new repository called `prism` there: that would cut them off. The app inside the update zip must stay `Prism.app`, or copies up to 1.1.9 refuse the update as improperly signed: they had another bundle ID, so Sparkle can only find the new app by its name.
 
 ## Where things are
 
