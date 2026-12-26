@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.13</title>
+      <pubDate>Sat, 26 Dec 2026 20:45:03 GMT</pubDate>
+      <sparkle:version>15</sparkle:version>
+      <sparkle:shortVersionString>1.1.13</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Unsung 1.1.13 adds a metronome that finds the beat by itself, and lyrics that find their way back.</p><ul><li>Turn on Metronome under the stems, and Unsung clicks along with whatever is playing, with a higher click on the first beat of each bar. It follows the tempo, and stays quiet while it isn&#x27;t sure. If it gets a song wrong, the button beside it corrects the time signature, the tempo, where the bar begins and the timing of the clicks.</li><li>Count In the Singing, in the same place, has a voice count the last bar before the singing starts, and again after a long break. It needs timed lyrics, so it works with Spotify and Apple Music.</li><li>Tick Add the Metronome in the save options to save songs with the clicks as well, and with the counting if that&#x27;s on, as files of their own.</li><li>If you scroll through the lyrics and don&#x27;t click a line, they go back to the one you&#x27;re hearing after a few seconds. Before, they stayed where they were for as long as the pointer was over them.</li><li>With speakers or headphones running at 48 kHz, short pieces of sound could go missing. They no longer do.</li><li>Unsung could crash when you quit it while it was on. It now quits cleanly.</li><li>Until you choose what to listen to, Unsung now starts with Apple Music instead of Spotify.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.13/Unsung-1.1.13.zip" type="application/octet-stream" sparkle:edSignature="WKX5uct3KZ07nE0q/+oxyfkdLMmF0YSQ0F4/FuGE9AhBSnXIyjWqUEC6oHy6iNjBIms3S6CWM0BA6sY2jN8OBw==" length="13406903"/>
+    </item>
+    <item>
       <title>Unsung 1.1.12</title>
       <pubDate>Sat, 26 Dec 2026 17:19:53 GMT</pubDate>
       <sparkle:version>14</sparkle:version>
