@@ -93,5 +93,3 @@ open Prism.xcodeproj
 ## 许可证
 
 Unsung 是自由软件，以 GNU 通用公共许可证第 3 版（GPL v3.0）发布，详见 [`LICENSE`](LICENSE)。所用代码的致谢见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-
-原版 Prism 的网站位于 `docs/`，网址是 [prism.mattfalconer.com](https://prism.mattfalconer.com)。

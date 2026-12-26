@@ -37,7 +37,6 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 | `Promo/` | Tools for the launch film, compiled only with `PRISM_PROMO=PROMO` |
 | `Packages/StemSeparation` | BS-Roformer on MLX, streaming, the PyTorch checkpoint reader, and Beat This! with its weights |
 | `docs/appcast.xml` | The live Sparkle update feed. Pushing it to `main` offers the update to everyone |
-| `site/`, the rest of `docs/` | The original author's website. Not ours to deploy; the app doesn't read it |
 
 `Engine/`, `Audio/`, `UI/` and `Promo/` are under `Prism/Sources/`; `Resources/` and `Tests/` are under `Prism/`.
 
