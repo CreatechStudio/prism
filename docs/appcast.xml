@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.11</title>
+      <pubDate>Sat, 26 Dec 2026 15:42:30 GMT</pubDate>
+      <sparkle:version>13</sparkle:version>
+      <sparkle:shortVersionString>1.1.11</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism is now called Unsung. Version 1.1.11 brings the new name and icon, and plays closer to real time.</p><ul><li>Unsung is the same app with a new name, a new icon and Createch&#x27;s blue. Your settings, presets and permissions stay as they are, and songs still go to the folder they went to before. After updating, the app in your Applications folder may still be called Prism; that does no harm.</li><li>Responsive now plays about 2 seconds behind instead of 3, and Balanced about 4 instead of 5. Unsung remembers what it made of the last few seconds instead of going over them again.</li><li>With the lyrics open on a light Mac, the save options and other pop-ups could show white text on a white background. They&#x27;re now dark, like the rest of the window. With the lyrics closed, everything follows your Mac&#x27;s light or dark setting.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.11/Unsung-1.1.11.zip" type="application/octet-stream" sparkle:edSignature="oraYuZVDHF7KlcR5exzVq9ucqb5C/7Z9OLTfDf8iGmzVMCf6u2D+ne00a+9C83LlAM7Mh24KrCr3HkX747YbCQ==" length="9384891"/>
+    </item>
+    <item>
       <title>Prism 1.1.10</title>
       <pubDate>Sat, 26 Dec 2026 06:56:14 GMT</pubDate>
       <sparkle:version>12</sparkle:version>
