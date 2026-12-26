@@ -147,6 +147,7 @@ final class PrismModel {
     private(set) var stats: LiveEngine.Stats?
     private(set) var permissionProblem = false
     let nowPlaying = NowPlaying()
+    let lyrics = Lyrics()
     private let musicVolume: MusicVolume
     /// Keeps the original out of screen sharing, which would otherwise get it as well as Prism's mix. Not
     /// kept between launches, because it holds Music's own volume down.
@@ -798,6 +799,7 @@ final class PrismModel {
     }
 
     private func handle(_ event: NowPlaying.Event) {
+        if event == .jumped { lyrics.jumped(engine) }
         guard let engine else { return }
         prismLog.notice("event \(String(describing: event), privacy: .public)")
         perf.event(String(describing: event), nowPlaying.track.map { "\($0.title) — \($0.artist)" } ?? "")

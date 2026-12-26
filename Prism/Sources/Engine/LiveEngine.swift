@@ -38,6 +38,10 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     // Control.
     private let hold = Atomic<Bool>(false)
     private let flushRequests = Atomic<Int>(0)
+    /// Input before this frame goes in the next flush.
+    private let flushFrom = Atomic<Int>(0)
+    /// The input frame the separator last started over from.
+    private let restartedFrom = Atomic<Int>(0)
     private let discardTarget = Atomic<Int>(-1)
     private let planRequest = Mutex<StreamingPlan?>(nil)
     private let running = Atomic<Bool>(true)
@@ -182,8 +186,18 @@ nonisolated final class LiveEngine: @unchecked Sendable {
 
     func setInputGain(_ gain: Float) { inputGain.store(gain.bitPattern, ordering: .relaxed) }
 
-    /// Drops everything in flight (a new track or a seek).
-    func flush() { flushRequests.add(1, ordering: .releasing); wake.signal() }
+    /// Drops everything in flight (a new track or a seek). What comes in from now on is kept, even if the
+    /// worker is busy for a moment, so the first word after a seek is heard.
+    func flush() {
+        flushFrom.store(inputRing.writePosition, ordering: .relaxed)
+        flushRequests.add(1, ordering: .releasing)
+        wake.signal()
+    }
+
+    /// Live sources: how much has come in from the player, and how much of that has been heard, seconds.
+    var clock: (fed: Double, heard: Double) {
+        (Double(fedFrames.load(ordering: .relaxed)) / rate, Double(playedFrames.load(ordering: .relaxed)) / rate)
+    }
 
     /// The player moved to `song`, which is now `position` seconds in.
     func mark(_ song: Song, position: Double) {
@@ -293,15 +307,16 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         var restarted = true
         // Where the separator's stream began in the input, and how much of it has come out (44.1 kHz).
         var streamStart = 0, streamed = 0
-        func restart() {
+        func restart(from: Int) {
             restarted = true
             recorder?.interrupt()
             streaming.reset()
             toModel?.reset()
             fromModel?.reset()
-            inputRing.consume(inputRing.available)
+            inputRing.discard(upTo: from)
             streamStart = inputRing.writePosition - inputRing.available
             streamed = 0
+            restartedFrom.store(streamStart, ordering: .relaxed)
             discardTarget.store(outputRing.writePosition, ordering: .releasing)
         }
 
@@ -311,12 +326,12 @@ nonisolated final class LiveEngine: @unchecked Sendable {
                 currentPlan.withLock { $0 = plan }
                 planLatency.store(plan.latency, ordering: .relaxed)
                 planStep.store(Int(Double(plan.step) * rate / StreamingSeparator.sampleRate), ordering: .relaxed)
-                restart()
+                restart(from: inputRing.writePosition)
             }
             let requested = flushRequests.load(ordering: .acquiring)
             if requested != flushes {
                 flushes = requested
-                restart()
+                restart(from: flushFrom.load(ordering: .relaxed))
             }
 
             let input = inputRing.readAll()
@@ -538,7 +553,8 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         if target >= 0 {
             outputRing.discard(upTo: target)
             // Discarded audio will never play; count it as gone so the reported delay stays true.
-            playedFrames.store(fedFrames.load(ordering: .relaxed), ordering: .relaxed)
+            let kept = inputRing.writePosition - restartedFrom.load(ordering: .relaxed)
+            playedFrames.store(fedFrames.load(ordering: .relaxed) - kept, ordering: .relaxed)
             outputState = .buffering
             master = 0
         }

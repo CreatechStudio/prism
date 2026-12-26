@@ -1,0 +1,195 @@
+import AppKit
+import MelismaKit
+
+/// Finds the words to the song and keeps them in step with the speakers, which are seconds behind the player.
+@Observable
+final class Lyrics {
+    /// What's known about one song. The next one is looked up while the last is still being heard.
+    private struct Entry {
+        let track: NowPlaying.Track
+        var lyrics: FoundLyrics?
+        var isAtmos = false
+        /// How far the song runs behind the times in the lyrics.
+        var delay: Double { isAtmos ? lyrics?.atmosDelay ?? 0 : 0 }
+        /// Everywhere has been tried.
+        var searched = false
+        var artwork: CGImage?
+        /// Where `artwork` is from, set as soon as it's asked for.
+        var artworkURL: URL?
+    }
+
+    private var entries: [String: Entry] = [:]
+    /// The song at the speakers.
+    private var heardID: String?
+    private(set) var isPlaying = false
+    /// Moves the words, without SwiftUI redrawing anything.
+    @ObservationIgnored let controller = LyricsController()
+
+    private var heard: Entry? { heardID.flatMap { entries[$0] } }
+    var artwork: CGImage? { heard?.artwork }
+    /// Where the lyrics on screen are from; nil when there are none.
+    var source: FoundLyrics.Source? { heard?.lyrics?.source }
+    var notFound: Bool { heard.map { $0.searched && $0.lyrics == nil } ?? false }
+
+    @ObservationIgnored private var timeline = LyricsTimeline()
+    @ObservationIgnored private weak var engine: LiveEngine?
+    @ObservationIgnored private var search: Task<Void, Never>?
+    @ObservationIgnored private var searchID: String?
+    /// What the controller was last given.
+    @ObservationIgnored private var installed: (id: String?, source: FoundLyrics.Source?)
+    /// A line was clicked and the player hasn't moved yet.
+    @ObservationIgnored private var clicked: Date?
+
+    /// Runs for as long as the lyrics are on screen: nothing is looked up, or asked of the player, otherwise.
+    func follow(_ model: PrismModel) async {
+        timeline = LyricsTimeline()
+        var tick = 0
+        while !Task.isCancelled {
+            if tick % 8 == 0 { model.nowPlaying.checkPosition() }
+            update(model)
+            tick += 1
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        search?.cancel()
+        searchID = nil
+    }
+
+    /// The player went somewhere else, and Prism dropped what it hadn't played yet.
+    func jumped(_ engine: LiveEngine?) {
+        clicked = nil
+        if let engine { timeline.jumped(fed: engine.clock.fed) }
+    }
+
+    /// Plays on from a line. The words go there at once; the sound takes as long as Prism is behind.
+    func play(from seconds: Double, in model: PrismModel) {
+        // The next song has already started in the player, so this one can't be moved around in any more.
+        guard heardID == model.nowPlaying.track?.id else { return }
+        clicked = Date()
+        controller.synchronize(time: seconds, playing: false, seek: true, motion: .cascade)
+        model.nowPlaying.seek(to: seconds + (heard?.delay ?? 0))
+    }
+
+    private func update(_ model: PrismModel) {
+        let player = model.nowPlaying
+        guard let track = player.track, !track.title.isEmpty, let position = player.predictedPosition() else {
+            heardID = nil
+            show(at: 0, playing: false)
+            return
+        }
+        look(for: track, in: player)
+        if player.isPlaying { entries[track.id]?.isAtmos = player.atmosID == track.id }
+        if let url = track.artwork { loadArtwork(url, for: track.id) }
+        if engine !== model.engine {
+            engine = model.engine
+            timeline = LyricsTimeline()
+        }
+        if let clicked, Date().timeIntervalSince(clicked) < 1 { return }
+        guard let engine else {   // Prism is off, so the player is what's heard
+            heardID = track.id
+            show(at: position, playing: player.isPlaying)
+            return
+        }
+        let clock = engine.clock
+        timeline.update(song: track.id, position: position, playing: player.isPlaying, fed: clock.fed)
+        guard let now = timeline.heard(clock.heard) else { return }
+        heardID = now.song
+        show(at: now.position, playing: engine.stats.playing)
+    }
+
+    private func show(at position: Double, playing: Bool) {
+        if isPlaying != playing { isPlaying = playing }
+        let lyrics = heard?.lyrics, position = max(0, position - (heard?.delay ?? 0))
+        if installed != (heardID, lyrics?.source) {
+            installed = (heardID, lyrics?.source)
+            if let lyrics {
+                controller.install(document: lyrics.document, mediaDuration: heard?.track.duration, time: position, playing: playing)
+            } else {
+                controller.clear(time: position, playing: playing)
+            }
+        } else {
+            controller.synchronize(time: position, playing: playing)
+        }
+    }
+
+    private func look(for track: NowPlaying.Track, in player: NowPlaying) {
+        guard searchID != track.id else { return }
+        search?.cancel()
+        searchID = track.id
+        entries = entries.filter { $0.key == heardID || $0.key == track.id }
+        if entries[track.id] == nil { entries[track.id] = Entry(track: track) }
+        let song = Song(track), fromMusic = player.bundleID == NowPlaying.music
+        search = Task {
+            var tries = 0
+            while !Task.isCancelled, entries[track.id]?.lyrics?.source != .apple {
+                if fromMusic, let found = await AppleLyrics.find(song) {
+                    entries[track.id]?.lyrics = found
+                    return
+                }
+                // Music fetches its lyrics as the song starts, so it gets a moment before anyone else is asked.
+                // After that Prism keeps looking: opening the lyrics in Music brings Apple's own.
+                if entries[track.id]?.searched == false, tries >= 2 || !fromMusic {
+                    let found = await LRCLIB.find(song, album: track.album)
+                    guard !Task.isCancelled else { return }
+                    entries[track.id]?.lyrics = found
+                    entries[track.id]?.searched = true
+                }
+                guard fromMusic else { return }
+                tries += 1
+                try? await Task.sleep(for: .seconds(tries < 3 ? 1 : 3))
+            }
+        }
+    }
+
+    private func loadArtwork(_ url: URL, for id: String) {
+        guard entries[id]?.artworkURL != url else { return }
+        entries[id]?.artworkURL = url
+        Task { entries[id]?.artwork = await Self.image(at: url) }
+    }
+
+    /// The backdrop is a blur, so a small copy is plenty.
+    @concurrent nonisolated private static func image(at url: URL) async -> CGImage? {
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                                              kCGImageSourceThumbnailMaxPixelSize: 512] as CFDictionary)
+    }
+}
+
+/// Turns how much of the player's sound has been heard into a song and a place in it. The player says where it
+/// is as the sound comes in; the same sound is heard seconds later, maybe after the player has changed songs.
+nonisolated struct LyricsTimeline {
+    private struct Stretch {
+        let song: String
+        /// How much had come in when it began, seconds.
+        let start: Double
+        /// Position in the song, less how much had come in.
+        var offset: Double
+    }
+
+    private var stretches: [Stretch] = []
+    private var restart: Double?
+
+    /// Nothing that came in before `fed` will be heard any more.
+    mutating func jumped(fed: Double) {
+        stretches = []
+        restart = fed
+    }
+
+    /// The player is `position` seconds into `song`, with `fed` seconds of sound come in.
+    mutating func update(song: String, position: Double, playing: Bool, fed: Double) {
+        let offset = position - fed
+        if let last = stretches.last, last.song == song, !playing || abs(offset - last.offset) < 1.5 {
+            // The first word on where a song had got to can be a little out, and a better one arrives before
+            // the sound is heard. While paused, the player's word is no better than it was.
+            if playing, abs(offset - last.offset) > 0.05 { stretches[stretches.count - 1].offset = offset }
+        } else {
+            stretches.append(Stretch(song: song, start: restart ?? (stretches.isEmpty ? -.infinity : fed), offset: offset))
+            restart = nil
+        }
+    }
+
+    mutating func heard(_ seconds: Double) -> (song: String, position: Double)? {
+        while stretches.count > 1, stretches[1].start <= seconds { stretches.removeFirst() }
+        return stretches.first.map { ($0.song, max(0, max(seconds, $0.start) + $0.offset)) }
+    }
+}

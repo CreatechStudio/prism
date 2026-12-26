@@ -8,7 +8,7 @@ Prism is a realtime stem-splitter for Mac, allowing you to take vocals out of an
 
 **[Download Prism for Mac](https://github.com/CreatechStudio/prism/releases/latest/download/Prism.dmg)** · macOS 26 or later · Apple silicon
 
-This is CreatechStudio's fork of [Matt Falconer's Prism](https://github.com/mattfalconer/prism). It adds saving songs and opening audio files. It isn't notarized by Apple, so the first time macOS refuses to open it, go to System Settings › Privacy & Security and choose Open Anyway.
+This is CreatechStudio's fork of [Matt Falconer's Prism](https://github.com/mattfalconer/prism). It adds saving songs, opening audio files and lyrics that keep time with Prism. It isn't notarized by Apple, so the first time macOS refuses to open it, go to System Settings › Privacy & Security and choose Open Anyway.
 
 ## Presets
 
@@ -30,6 +30,13 @@ Each time it opens, Prism asks whether to save songs: every one, just this one, 
 
 Prism never replaces a file it has already saved.
 
+## Lyrics
+
+Prism plays a few seconds behind, so the lyrics in Music run ahead of what you hear. Click the speech bubble at the top of the panel for lyrics that keep time with Prism, beside it in the window. Click a line to jump to it.
+
+- **Apple Music:** Prism shows Apple's own lyrics, timed to the word, once Music has fetched them. If they don't appear, open the lyrics in Music.
+- **Spotify, or when Apple's aren't there:** the lyrics come from [LRCLIB](https://lrclib.net), a public collection. An ⓘ in the corner says so, because the words or their timing may be wrong.
+
 ## Screen sharing
 
 When you share your screen with sound, the other side gets the original as well as Prism's mix: macOS lets Prism silence the original at your speakers, but not in what other apps record. With Apple Music, turn on Keep Music's Original Out of Screen Sharing in the ⋯ menu before you share. Prism then holds Music's own volume almost at zero and makes up for it, so you hear no difference and the original all but disappears from the recording. Turning it off, or quitting Prism, puts Music's volume back.
@@ -39,7 +46,7 @@ This doesn't work with other apps yet.
 ## Good to know
 
 - Prism works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, any other app you pick with Choose App… in the source menu, or every sound your Mac makes with All Mac Audio.
-- It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. It checks for updates once a day.
+- It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. With the lyrics open, Prism may send LRCLIB a song's title, artist, album and length to look them up. It checks for updates once a day.
 - It plays a few seconds behind the original: about 3 seconds (Responsive), 5 (Balanced) or 8 (Studio).
 - Closing the window leaves Prism playing from the menu bar. To clear it from the Dock as well, turn on Hide Dock Icon When Window Is Closed in the ⋯ menu; Open Window in the same menu brings both back.
 

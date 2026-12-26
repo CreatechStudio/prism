@@ -34,6 +34,14 @@ SOFTWARE.
 
 Prism runs the model with MLX Swift (MIT, Apple), fetched by Swift Package Manager: https://github.com/ml-explore/mlx-swift
 
+## MelismaKit
+
+Prism draws lyrics with MelismaKit, fetched by Swift Package Manager: https://github.com/kmgcc/melismakit
+
+Copyright (C) 2026 the MelismaKit contributors. MelismaKit is licensed under the GNU Affero General Public License v3.0 only (https://www.gnu.org/licenses/agpl-3.0.html), and stays under it here; section 13 of both licences allows combining it with Prism's GPL v3.0 code.
+
+MelismaKit references AMLL (Apple Music-like Lyrics), Copyright (C) AMLL contributors, also AGPL-3.0-only: https://github.com/amll-dev/applemusic-like-lyrics
+
 ## Sparkle
 
 Prism checks for and installs updates with Sparkle (MIT), fetched by Swift Package Manager and embedded in the app: https://github.com/sparkle-project/Sparkle

@@ -21,6 +21,8 @@ final class NowPlaying {
 
     private(set) var track: Track?
     private(set) var isPlaying = false
+    /// The last track found to be playing in Dolby Atmos. Its mix can start later than the stereo one.
+    private(set) var atmosID: String?
     /// True when macOS refused to let Prism control the player (Automation permission).
     private(set) var automationDenied = false
     /// The app the notifications should come from (the tapped app). Changing it forgets the last
@@ -87,9 +89,13 @@ final class NowPlaying {
         #endif
         let state = info["Player State"] as? String ?? ""
         let nowPlaying = state == "Playing"
-        let id = (info["Track ID"] as? String) ?? Self.persistentID(info["PersistentID"]) ?? (info["Name"] as? String ?? "")
-        let durationMs = (info["Duration"] as? Double) ?? (info["Total Time"] as? Double)
         let previous = track
+        var id = (info["Track ID"] as? String) ?? Self.persistentID(info["PersistentID"]) ?? (info["Name"] as? String ?? "")
+        // Music's notifications leave out the ID of a song that isn't in the library, but its scripts give one.
+        // Without this, a pause would look like a new song starting from the top.
+        if app == Self.music, let previous, previous.title == info["Name"] as? String,
+           previous.artist == info["Artist"] as? String ?? "", previous.album == info["Album"] as? String ?? "" { id = previous.id }
+        let durationMs = (info["Duration"] as? Double) ?? (info["Total Time"] as? Double)
         let expected = predictedPosition()
         // Music's notifications carry no position: keep time from the start of each track instead.
         let newPosition = info["Playback Position"] as? Double
@@ -133,6 +139,35 @@ final class NowPlaying {
                       artwork: artworkCache[id] ?? (previous?.id == id ? previous?.artwork : nil))
         if startsSong, let track { onSong?(track, newPosition ?? 0) }
         if app == Self.spotify, track?.artwork == nil { fetchSpotifyArtwork(id) }
+        if app == Self.music, previous?.id != id, track?.artwork == nil { fetchMusicArtwork(id) }
+    }
+
+    /// Covers from Music, which gives the picture itself. Old ones go when Prism starts.
+    nonisolated private static let covers: URL = {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(Bundle.main.bundleIdentifier ?? "Prism") covers", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }()
+
+    /// Asks Music for the cover, and again a little later: a song that has just started may not have it yet.
+    private func fetchMusicArtwork(_ id: String) {
+        Task {
+            for wait in [0, 1, 3] {
+                try? await Task.sleep(for: .seconds(wait))
+                guard let track, track.id == id, track.artwork == nil else { return }
+                run("tell application \"Music\" to return {name of current track, raw data of artwork 1 of current track}") { result in
+                    guard result.atIndex(1)?.stringValue == track.title, let data = result.atIndex(2)?.data, !data.isEmpty else { return }
+                    let file = Self.covers.appendingPathComponent(UUID().uuidString)
+                    guard (try? data.write(to: file)) != nil else { return }
+                    Task { @MainActor in
+                        self.artworkCache[id] = file
+                        if self.track?.id == id { self.track?.artwork = file }
+                    }
+                }
+            }
+        }
     }
 
     /// Spotify's public oEmbed endpoint gives the cover for a track URI without any sign-in.
@@ -185,6 +220,51 @@ final class NowPlaying {
         guard let bundleID, supportsTransport else { return }
         let app = bundleID == Self.spotify ? "Spotify" : "Music"
         run("tell application \"\(app)\" to \(command)")
+    }
+
+    /// Moves the player to `seconds` into the song.
+    func seek(to seconds: Double) {
+        guard let bundleID, supportsTransport, let id = track?.id else { return }
+        run("tell application \"\(bundleID == Self.spotify ? "Spotify" : "Music")\" to set player position to \(seconds)") { _ in
+            let now = Date()
+            Task { @MainActor in
+                guard self.track?.id == id else { return }
+                self.onEvent?(.jumped)
+                self.position = seconds
+                self.positionStamp = now
+                if seconds < 2, let track = self.track { self.onSong?(track, seconds) }
+            }
+        }
+    }
+
+    /// Music doesn't announce a seek, or a pause to load, so anything that follows it closely has to ask.
+    func checkPosition() {
+        guard bundleID == Self.music, isPlaying, let track,
+              NSRunningApplication.runningApplications(withBundleIdentifier: Self.music).isEmpty == false else { return }
+        let asked = positionStamp
+        run("tell application \"Music\" to return {name of current track, player position, bit rate of current track}") { result in
+            let now = Date()
+            guard result.numberOfItems == 3, result.atIndex(1)?.stringValue == track.title,
+                  let new = result.atIndex(2)?.doubleValue else { return }
+            let isAtmos = result.atIndex(3)?.int32Value == 768   // what Apple Music streams Atmos at, and nothing else
+            Task { @MainActor in
+                if isAtmos { self.atmosID = track.id } else if self.atmosID == track.id { self.atmosID = nil }
+                // Anything Music has said in the meantime is newer.
+                guard self.track?.id == track.id, self.isPlaying, self.positionStamp == asked,
+                      let last = self.position, let expected = self.predictedPosition(at: now) else { return }
+                // Behind, but not back: it stopped to load, and nothing that's on its way to the speakers is stale.
+                let stalled = new >= last - 0.2 && new < expected
+                if stalled || abs(new - expected) <= 1.5 {
+                    self.position = new
+                    self.positionStamp = now
+                } else {
+                    var info: [String: Any] = ["Player State": "Playing", "Name": track.title, "Artist": track.artist,
+                                               "Album": track.album, "Track ID": track.id, "Playback Position": new]
+                    info["Duration"] = track.duration.map { $0 * 1000 }
+                    self.receive(info, from: Self.music)
+                }
+            }
+        }
     }
 
     /// Asks the player for its state (used when Prism starts mid-song).

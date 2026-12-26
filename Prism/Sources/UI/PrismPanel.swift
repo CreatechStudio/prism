@@ -7,6 +7,7 @@ enum Palette {
 }
 
 struct PrismPanel: View {
+    static let width: CGFloat = 360
     @Bindable var model: PrismModel
     @State private var dropTargeted = false
 
@@ -44,7 +45,7 @@ struct PrismPanel: View {
         }
         .animation(.smooth(duration: 0.45), value: model.showsSetup)
         .padding(16)
-        .frame(width: 360)
+        .frame(width: Self.width)
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -86,6 +87,7 @@ private struct NowPlayingHeader: View {
                 SourceMenu(model: model)
             }
             Spacer(minLength: 8)
+            if model.nowPlaying.supportsTransport { LyricsButton(model: model) }
             // A failed start shows as off, so turning it on is the retry.
             Toggle("Prism", isOn: Binding(get: { model.isOn && !model.isFailed }, set: { model.setOn($0) }))
                 .toggleStyle(.switch)

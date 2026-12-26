@@ -14,7 +14,7 @@ struct PrismApp: App {
     var body: some Scene {
         // A real window first: the menu bar icon is a shortcut, never the only way in.
         Window("Prism", id: "main") {
-            PrismPanel(model: model)
+            MainWindow(model: model)
                 .onAppear { model.openWindows.insert("main") }
                 .onDisappear { model.openWindows.remove("main") }
         }

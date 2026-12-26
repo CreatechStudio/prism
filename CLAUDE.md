@@ -13,11 +13,14 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 | `Engine/FileStream.swift` | Reading audio files, for playing and for Save Now |
 | `Engine/NowPlaying.swift` | Spotify and Music: their notifications, plus AppleScript for transport and state |
 | `Engine/MusicVolume.swift` | Keeping Music's original out of screen sharing |
+| `Engine/Lyrics.swift` | Which song and line is being heard (`LyricsTimeline`), and moving the lyrics to it |
+| `Engine/LyricsSources.swift` | Finding lyrics: Music's cache first, then LRCLIB |
 | `Engine/Sources.swift` | `AudioSource` and what the source menu lists |
 | `Engine/ModelLocation.swift` | Downloading, checking and converting the model |
 | `Audio/` | Core Audio: the process tap, property helpers, ring buffer |
 | `UI/PrismPanel.swift` | The whole panel, shown in both the window and the menu bar |
 | `UI/SaveView.swift` | The save button and its popover |
+| `UI/LyricsPane.swift` | The lyrics beside the panel, drawn by MelismaKit |
 | `Promo/` | Tools for the launch film, compiled only with `PRISM_PROMO=PROMO` |
 | `Packages/StemSeparation` | BS-Roformer on MLX, streaming, and the PyTorch checkpoint reader |
 | `docs/appcast.xml` | The live Sparkle update feed. Pushing it to `main` offers the update to everyone |
@@ -33,6 +36,8 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 - Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source` and `mode` are in UserDefaults. Whether to save (`saving`) deliberately isn't: Prism asks at every launch.
 - Song changes arrive seconds before their audio leaves the model. `SongRecorder` lines them up by input frame, and keeps a song only if it was heard from the start.
 - Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.refresh()`).
+- Apple's lyrics come from Music's own cache (`~/Library/Caches/com.apple.Music/Cache.db`), which isn't documented and may change with any macOS update. Then Prism falls back to LRCLIB.
+- Apple times lyrics to the stereo mix. The Dolby Atmos one can run later, by the `lyricOffset` in the lyrics file. Music doesn't say which is playing, but Atmos always streams at 768 kbps.
 - Only Spotify and Music say what's playing (`supportsTransport`). For other apps, each stretch of sound is one recording.
 - A tap's mute only reaches the speakers. Every other tap, and ScreenCaptureKit, still gets the original, whatever the mute behaviour or output device (measured on macOS 27.4). What they get is after the app's own volume, which is why `MusicVolume` turns Music down to 2 and `LiveEngine.turnedUp` makes up for it. Music's gain is exactly (volume − 1) / 99; Spotify's hasn't been measured.
 - An app's sound may come from a helper with an unrelated bundle ID (WebKit's GPU process, say). `ProcessTap.processes` also matches by responsible process, through a private API looked up with `dlsym`.
