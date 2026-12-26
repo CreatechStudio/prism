@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.12</title>
+      <pubDate>Sat, 26 Dec 2026 17:19:53 GMT</pubDate>
+      <sparkle:version>14</sparkle:version>
+      <sparkle:shortVersionString>1.1.12</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Unsung 1.1.12 tells you when another audio app may play the original over its mix.</p><ul><li>Apps that control other apps&#x27; sound, such as SoundSource, FineTune and Sound Control, don&#x27;t work well alongside Unsung: you may hear the original as well. If Unsung sees one it knows while it&#x27;s on, it now says so. You can quit the app right there, or exclude both Unsung and the app you&#x27;re listening to in its settings and choose Don&#x27;t Show Again.</li><li>The README on GitHub is now in Simplified Chinese as well as English.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.12/Unsung-1.1.12.zip" type="application/octet-stream" sparkle:edSignature="PFz5aXBc/yuFSWjji62gLJLt/QhDqaug2e9NiHfKdmvTUj37IqNtbbCy8GqlKLoM2BULxJGmZMhcS/pJ6GESDQ==" length="9391707"/>
+    </item>
+    <item>
       <title>Unsung 1.1.11</title>
       <pubDate>Sat, 26 Dec 2026 15:42:30 GMT</pubDate>
       <sparkle:version>13</sparkle:version>
