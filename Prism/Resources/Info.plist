@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Prism</string>
+	<string>Unsung</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,13 +25,13 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Prism shows what's playing in Spotify or Music, and plays, pauses and skips from its window.</string>
+	<string>Unsung shows what's playing in Spotify or Music, and plays, pauses and skips from its window.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Prism listens to the app you choose so it can split its music into stems as it plays.</string>
+	<string>Unsung listens to the app you choose so it can split its music into stems as it plays.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/CreatechStudio/prism/main/docs/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/CreatechStudio/unsung/main/docs/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>LxVaf6n75oBfF641Sn7L1+UxJOCUFDXlEETvasLQv3U=</string>
 </dict>

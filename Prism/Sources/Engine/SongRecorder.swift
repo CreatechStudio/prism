@@ -44,7 +44,7 @@ nonisolated final class MixWriter {
 
     init(_ versions: [Preset], stems: [String]) throws {
         self.stems = stems
-        scratch = FileManager.default.temporaryDirectory.appendingPathComponent("Prism-\(UUID().uuidString)", isDirectory: true)
+        scratch = FileManager.default.temporaryDirectory.appendingPathComponent("Unsung-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         for version in versions {
             files[version] = try AVAudioFile(forWriting: temporary(version), settings: [

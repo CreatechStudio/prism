@@ -23,7 +23,7 @@ final class NowPlaying {
     private(set) var isPlaying = false
     /// The last track found to be playing in Dolby Atmos. Its mix can start later than the stereo one.
     private(set) var atmosID: String?
-    /// True when macOS refused to let Prism control the player (Automation permission).
+    /// True when macOS refused to let Unsung control the player (Automation permission).
     private(set) var automationDenied = false
     /// The app the notifications should come from (the tapped app). Changing it forgets the last
     /// app's track, so the header and the pause hold never show or act on another app's state.
@@ -37,7 +37,7 @@ final class NowPlaying {
         }
     }
     var onEvent: ((Event) -> Void)?
-    /// A song started (or Prism found one already playing), this many seconds in.
+    /// A song started (or Unsung found one already playing), this many seconds in.
     var onSong: ((Track, Double) -> Void)?
 
     private var position: Double?
@@ -124,7 +124,7 @@ final class NowPlaying {
         }
 
         if nowPlaying != isPlaying || previous?.id != id {
-            // A player that stops at the end of a playlist or album is seconds ahead of what Prism is
+            // A player that stops at the end of a playlist or album is seconds ahead of what Unsung is
             // playing: let that tail play out instead of holding it.
             let reachedEnd = !nowPlaying && previous?.id == id
                 && duration.flatMap { duration in expected.map { $0 > duration - 2.5 } } == true
@@ -147,10 +147,10 @@ final class NowPlaying {
         if app == Self.music, previous?.id != id, track?.artwork == nil { fetchMusicArtwork(id) }
     }
 
-    /// Covers from Music, which gives the picture itself. Old ones go when Prism starts.
+    /// Covers from Music, which gives the picture itself. Old ones go when Unsung starts.
     nonisolated private static let covers: URL = {
         let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(Bundle.main.bundleIdentifier ?? "Prism") covers", isDirectory: true)
+            .appendingPathComponent("\(Bundle.main.bundleIdentifier ?? "Unsung") covers", isDirectory: true)
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
@@ -278,7 +278,7 @@ final class NowPlaying {
         }
     }
 
-    /// Asks the player for its state (used when Prism starts mid-song).
+    /// Asks the player for its state (used when Unsung starts mid-song).
     func refresh() {
         guard let bundleID, supportsTransport,
               NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty == false else { return }

@@ -1,7 +1,7 @@
 import Sparkle
 import SwiftUI
 
-/// Sparkle: checks docs/appcast.xml in the CreatechStudio/prism repository once a day and from Check for Updates…,
+/// Sparkle: checks docs/appcast.xml in the CreatechStudio/unsung repository once a day and from Check for Updates…,
 /// and installs updates signed with the key whose public half is `SUPublicEDKey` in Info.plist.
 @Observable
 final class Updater {

@@ -91,7 +91,7 @@ struct LyricsButton: View {
     }
 }
 
-/// The words, moving as they do in Apple Music, in time with what Prism plays. They keep to the right of the
+/// The words, moving as they do in Apple Music, in time with what Unsung plays. They keep to the right of the
 /// window; the backdrop, made from the cover, goes all the way across behind the panel.
 struct LyricsPane: View {
     static let width: CGFloat = 380

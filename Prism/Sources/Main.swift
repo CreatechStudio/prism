@@ -16,7 +16,7 @@ enum Main {
         PrismApp.main()
     }
 
-    /// Prism used to be com.mattfalconer.Prism, and macOS keeps settings by bundle ID. Copies them over once, before
+    /// Unsung began as com.mattfalconer.Prism, and macOS keeps settings by bundle ID. Copies them over once, before
     /// anything reads them. Test copies have other IDs and start fresh.
     private static func importOldSettings() {
         let settings = UserDefaults.standard

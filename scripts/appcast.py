@@ -1,4 +1,4 @@
-"""Adds a release to Prism's Sparkle appcast (newest first), creating the feed if it doesn't exist.
+"""Adds a release to Unsung's Sparkle appcast (newest first), creating the feed if it doesn't exist.
 
     python3 -I scripts/appcast.py docs/appcast.xml <version> <build> <signature file> <notes.md>
 
@@ -14,9 +14,9 @@ FEED = Path(feed)
 HEADER = """<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Prism</title>
-    <link>https://github.com/CreatechStudio/prism</link>
-    <description>Updates to Prism</description>
+    <title>Unsung</title>
+    <link>https://github.com/CreatechStudio/unsung</link>
+    <description>Updates to Unsung</description>
     <language>en</language>
 """
 FOOTER = """  </channel>
@@ -47,13 +47,13 @@ def to_html(markdown: str) -> str:
 attributes = Path(signature).read_text().strip()
 assert attributes.startswith("sparkle:edSignature=") and "length=" in attributes, "unexpected signature file"
 item = f"""    <item>
-      <title>Prism {version}</title>
+      <title>Unsung {version}</title>
       <pubDate>{email.utils.formatdate(usegmt=True)}</pubDate>
       <sparkle:version>{build}</sparkle:version>
       <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <description><![CDATA[{to_html(Path(notes).read_text())}]]></description>
-      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v{version}/Prism-{version}.zip" type="application/octet-stream" {attributes}/>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v{version}/Unsung-{version}.zip" type="application/octet-stream" {attributes}/>
     </item>
 """
 text = FEED.read_text() if FEED.exists() else HEADER + FOOTER

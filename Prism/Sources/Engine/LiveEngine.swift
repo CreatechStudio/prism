@@ -150,7 +150,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             let engine = retained.takeRetainedValue()
             if let file = engine.file { engine.work(file: file) } else { engine.work(plan: plan) }
         }
-        thread.name = "Prism separation"
+        thread.name = "Unsung separation"
         thread.qualityOfService = .userInteractive
         thread.start()
         overloadListener = AudioObjects.listen(tap.deviceID, kAudioDeviceProcessorOverload, queue: .global()) { [weak self] in
@@ -553,11 +553,12 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     /// How long to buffer before playing, beyond the first chunk's own compute time. A chunk that
     /// runs longer than the first did by more than this is an audible gap, and on a busy Mac chunk
     /// times vary several-fold, so the headroom is half a step to start with and grows by a quarter
-    /// step with each underrun. Past a whole step it can't help: the model is simply too slow.
+    /// step with each underrun. Past a whole step it can't help: the model is simply too slow. Steps under a
+    /// second count as one, because what else the GPU has to do doesn't get any shorter with them.
     private var primingMargin: Int {
         if file != nil { return 0 }   // read ahead, not in real time
         let step = planStep.load(ordering: .relaxed)
-        return min(max(Int(rate * 0.25), step / 2) + marginBump, step)
+        return min(max(step, Int(rate)) / 2 + marginBump, max(step, Int(rate)))
     }
 
     private func mix(frames: Int) {
@@ -627,7 +628,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             if silentRun == 0 && !fileRead.load(ordering: .relaxed) {
                 // Starved while the source is still playing: the model fell behind. Buffer a bit more.
                 underrunCount.add(1, ordering: .relaxed)
-                marginBump += planStep.load(ordering: .relaxed) / 4
+                marginBump += max(planStep.load(ordering: .relaxed), Int(rate)) / 4
             }
         }
     }

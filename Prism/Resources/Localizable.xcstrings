@@ -282,18 +282,18 @@
         }
       }
     },
-    "A song is saved once Prism has heard it from start to finish. Pausing is fine; skipping around in it isn't." : {
+    "A song is saved once Unsung has heard it from start to finish. Pausing is fine; skipping around in it isn't." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 从头到尾听完一首歌后就会保存它。中途可以暂停，但不能跳着听。"
+            "value" : "Unsung 从头到尾听完一首歌后就会保存它。中途可以暂停，但不能跳着听。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 從頭到尾聽完一首歌後就會儲存它。中途可以暫停，但不能跳著聽。"
+            "value" : "Unsung 從頭到尾聽完一首歌後就會儲存它。中途可以暫停，但不能跳著聽。"
           }
         }
       }
@@ -1884,18 +1884,18 @@
         }
       }
     },
-    "Play something and Prism will start measuring." : {
+    "Play something and Unsung will start measuring." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "播放点什么，Prism 就会开始测量。"
+            "value" : "播放点什么，Unsung 就会开始测量。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "播放點什麼，Prism 就會開始測量。"
+            "value" : "播放點什麼，Unsung 就會開始測量。"
           }
         }
       }
@@ -1996,181 +1996,181 @@
         }
       }
     },
-    "Prism" : {
+    "Unsung" : {
       "shouldTranslate" : false
     },
-    "Prism already has a preset with that name." : {
+    "Unsung already has a preset with that name." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 已经有同名的预设。"
+            "value" : "Unsung 已经有同名的预设。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 已經有同名的預設組。"
+            "value" : "Unsung 已經有同名的預設組。"
           }
         }
       }
     },
-    "Prism can't hear anything yet. If something is playing, allow Prism under Screen & System Audio Recording, then turn it off and on." : {
+    "Unsung can't hear anything yet. If something is playing, allow Unsung under Screen & System Audio Recording, then turn it off and on." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 还听不到声音。如果正在播放，请在“录屏与系统录音”中允许 Prism，然后把它关闭再打开。"
+            "value" : "Unsung 还听不到声音。如果正在播放，请在“录屏与系统录音”中允许 Unsung，然后把它关闭再打开。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 還聽不到聲音。如果正在播放，請在「螢幕與系統錄音」中允許 Prism，然後把它關閉再開啟。"
+            "value" : "Unsung 還聽不到聲音。如果正在播放，請在「螢幕與系統錄音」中允許 Unsung，然後把它關閉再開啟。"
           }
         }
       }
     },
-    "Prism can't tell which song %@ is playing, so it saves each stretch of sound under the time it started." : {
+    "Unsung can't tell which song %@ is playing, so it saves each stretch of sound under the time it started." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 无法得知“%@”在播放哪首歌，因此会按开始时间保存每一段声音。"
+            "value" : "Unsung 无法得知“%@”在播放哪首歌，因此会按开始时间保存每一段声音。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 無法得知「%@」在播放哪首歌，因此會按開始時間儲存每一段聲音。"
+            "value" : "Unsung 無法得知「%@」在播放哪首歌，因此會按開始時間儲存每一段聲音。"
           }
         }
       }
     },
-    "Prism can't tell which song %@ is playing, so it saves until the sound stops, then turns saving off." : {
+    "Unsung can't tell which song %@ is playing, so it saves until the sound stops, then turns saving off." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 无法得知“%@”在播放哪首歌，因此会一直保存到声音停止，然后关闭保存。"
+            "value" : "Unsung 无法得知“%@”在播放哪首歌，因此会一直保存到声音停止，然后关闭保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 無法得知「%@」在播放哪首歌，因此會一直儲存到聲音停止，然後關閉儲存。"
+            "value" : "Unsung 無法得知「%@」在播放哪首歌，因此會一直儲存到聲音停止，然後關閉儲存。"
           }
         }
       }
     },
-    "Prism couldn't open “%@”. It may be damaged, protected, or in a format macOS can't play." : {
+    "Unsung couldn't open “%@”. It may be damaged, protected, or in a format macOS can't play." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 无法打开“%@”。文件可能已损坏、受到保护，或者是 macOS 无法播放的格式。"
+            "value" : "Unsung 无法打开“%@”。文件可能已损坏、受到保护，或者是 macOS 无法播放的格式。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 無法開啟「%@」。檔案可能已損壞、受到保護，或者是 macOS 無法播放的格式。"
+            "value" : "Unsung 無法開啟「%@」。檔案可能已損壞、受到保護，或者是 macOS 無法播放的格式。"
           }
         }
       }
     },
-    "Prism couldn't read the rest of “%@”. The file may be damaged, or its disk may have been disconnected." : {
+    "Unsung couldn't read the rest of “%@”. The file may be damaged, or its disk may have been disconnected." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 无法读取“%@”剩下的部分。文件可能已损坏，或者它所在的磁盘已断开连接。"
+            "value" : "Unsung 无法读取“%@”剩下的部分。文件可能已损坏，或者它所在的磁盘已断开连接。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 無法讀取「%@」剩下的部分。檔案可能已損壞，或者它所在的磁碟已中斷連線。"
+            "value" : "Unsung 無法讀取「%@」剩下的部分。檔案可能已損壞，或者它所在的磁碟已中斷連線。"
           }
         }
       }
     },
-    "Prism isn't allowed to control %@, so play, pause and skip won't work. Allow it under Automation." : {
+    "Unsung isn't allowed to control %@, so play, pause and skip won't work. Allow it under Automation." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 没有控制“%@”的权限，因此无法播放、暂停和切歌。请在“自动化”中允许。"
+            "value" : "Unsung 没有控制“%@”的权限，因此无法播放、暂停和切歌。请在“自动化”中允许。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 沒有控制「%@」的權限，因此無法播放、暫停和切歌。請在「自動化」中允許。"
+            "value" : "Unsung 沒有控制「%@」的權限，因此無法播放、暫停和切歌。請在「自動化」中允許。"
           }
         }
       }
     },
-    "Prism needs %@ of free space to set up. Free up some space, then try again." : {
+    "Unsung needs %@ of free space to set up. Free up some space, then try again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 需要 %@ 可用空间才能完成设置。请腾出一些空间，然后重试。"
+            "value" : "Unsung 需要 %@ 可用空间才能完成设置。请腾出一些空间，然后重试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 需要 %@ 可用空間才能完成設定。請騰出一些空間，然後再試一次。"
+            "value" : "Unsung 需要 %@ 可用空間才能完成設定。請騰出一些空間，然後再試一次。"
           }
         }
       }
     },
-    "Prism needs a one-time %@ download to split music on your Mac." : {
+    "Unsung needs a one-time %@ download to split music on your Mac." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 需要下载一次 %@ 的数据，才能在你的 Mac 上分离音乐。"
+            "value" : "Unsung 需要下载一次 %@ 的数据，才能在你的 Mac 上分离音乐。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 需要下載一次 %@ 的資料，才能在你的 Mac 上分離音樂。"
+            "value" : "Unsung 需要下載一次 %@ 的資料，才能在你的 Mac 上分離音樂。"
           }
         }
       }
     },
-    "Prism stopped because the GPU kept reporting errors. Turn Prism on to try again." : {
+    "Unsung stopped because the GPU kept reporting errors. Turn Unsung on to try again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GPU 不断报错，Prism 已停止。重新打开 Prism 即可重试。"
+            "value" : "GPU 不断报错，Unsung 已停止。重新打开 Unsung 即可重试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GPU 不斷回報錯誤，Prism 已停止。重新開啟 Prism 即可再試一次。"
+            "value" : "GPU 不斷回報錯誤，Unsung 已停止。重新開啟 Unsung 即可再試一次。"
           }
         }
       }
     },
-    "Prism's model file was damaged, so it has been removed. Turn Prism on to download it again." : {
+    "Unsung's model file was damaged, so it has been removed. Turn Unsung on to download it again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 的模型文件已损坏，因此已被移除。重新打开 Prism 即可再次下载。"
+            "value" : "Unsung 的模型文件已损坏，因此已被移除。重新打开 Unsung 即可再次下载。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 的模型檔案已損壞，因此已被移除。重新開啟 Prism 即可再次下載。"
+            "value" : "Unsung 的模型檔案已損壞，因此已被移除。重新開啟 Unsung 即可再次下載。"
           }
         }
       }
@@ -2191,18 +2191,18 @@
         }
       }
     },
-    "Quit Prism" : {
+    "Quit Unsung" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出 Prism"
+            "value" : "退出 Unsung"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "結束 Prism"
+            "value" : "結束 Unsung"
           }
         }
       }
@@ -2655,18 +2655,18 @@
         }
       }
     },
-    "Slow chunks take %.1f× as long as typical ones. Prism has to buffer for the slow ones, so steadier chunks would mean less delay." : {
+    "Slow chunks take %.1f× as long as typical ones. Unsung has to buffer for the slow ones, so steadier chunks would mean less delay." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "较慢的块用时是一般的 %.1f 倍。Prism 必须为它们预留缓冲，用时越稳定，延迟就越短。"
+            "value" : "较慢的块用时是一般的 %.1f 倍。Unsung 必须为它们预留缓冲，用时越稳定，延迟就越短。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "較慢的塊用時是一般的 %.1f 倍。Prism 必須為它們預留緩衝，用時越穩定，延遲就越短。"
+            "value" : "較慢的塊用時是一般的 %.1f 倍。Unsung 必須為它們預留緩衝，用時越穩定，延遲就越短。"
           }
         }
       }
@@ -2911,18 +2911,18 @@
         }
       }
     },
-    "The next song is saved once Prism has heard it from start to finish. Then saving turns off." : {
+    "The next song is saved once Unsung has heard it from start to finish. Then saving turns off." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 从头到尾听完下一首歌后就会保存它，然后关闭保存。"
+            "value" : "Unsung 从头到尾听完下一首歌后就会保存它，然后关闭保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 從頭到尾聽完下一首歌後就會儲存它，然後關閉儲存。"
+            "value" : "Unsung 從頭到尾聽完下一首歌後就會儲存它，然後關閉儲存。"
           }
         }
       }
@@ -2943,50 +2943,50 @@
         }
       }
     },
-    "The slowest callback took %@ of its %@ buffer but only used %@ of CPU: the system kept the audio thread waiting, so this is load on the Mac rather than Prism's code." : {
+    "The slowest callback took %@ of its %@ buffer but only used %@ of CPU: the system kept the audio thread waiting, so this is load on the Mac rather than Unsung's code." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最慢的一次音频回调用时 %@（缓冲时长 %@），但只用了 %@ 的 CPU 时间：是系统让音频线程一直等待，因此原因在于这台 Mac 负载过高，而不是 Prism 的代码。"
+            "value" : "最慢的一次音频回调用时 %@（缓冲时长 %@），但只用了 %@ 的 CPU 时间：是系统让音频线程一直等待，因此原因在于这台 Mac 负载过高，而不是 Unsung 的代码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最慢的一次音訊回呼用時 %@（緩衝時長 %@），但只用了 %@ 的 CPU 時間：是系統讓音訊執行緒一直等待，因此原因在於這台 Mac 負載過高，而不是 Prism 的程式碼。"
+            "value" : "最慢的一次音訊回呼用時 %@（緩衝時長 %@），但只用了 %@ 的 CPU 時間：是系統讓音訊執行緒一直等待，因此原因在於這台 Mac 負載過高，而不是 Unsung 的程式碼。"
           }
         }
       }
     },
-    "The slowest chunk took %@ against a %@ step. Each dropout makes Prism buffer more, so they get rarer, at the cost of delay." : {
+    "The slowest chunk took %@ against a %@ step. Each dropout makes Unsung buffer more, so they get rarer, at the cost of delay." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最慢的一块用时 %@，而步长是 %@。每次断音后 Prism 都会多缓冲一些，断音会越来越少，但延迟会变长。"
+            "value" : "最慢的一块用时 %@，而步长是 %@。每次断音后 Unsung 都会多缓冲一些，断音会越来越少，但延迟会变长。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最慢的一塊用時 %@，而步長是 %@。每次斷音後 Prism 都會多緩衝一些，斷音會越來越少，但延遲會變長。"
+            "value" : "最慢的一塊用時 %@，而步長是 %@。每次斷音後 Unsung 都會多緩衝一些，斷音會越來越少，但延遲會變長。"
           }
         }
       }
     },
-    "The whole GPU's utilisation, and the part of it that is Prism." : {
+    "The whole GPU's utilisation, and the part of it that is Unsung." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "整个 GPU 的使用率，以及其中 Prism 所占的部分。"
+            "value" : "整个 GPU 的使用率，以及其中 Unsung 所占的部分。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "整個 GPU 的使用率，以及其中 Prism 所佔的部分。"
+            "value" : "整個 GPU 的使用率，以及其中 Unsung 所佔的部分。"
           }
         }
       }
@@ -3087,18 +3087,18 @@
         }
       }
     },
-    "To save “%@”, Prism has to hear it from the start." : {
+    "To save “%@”, Unsung has to hear it from the start." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要保存“%@”，Prism 必须从头听起。"
+            "value" : "要保存“%@”，Unsung 必须从头听起。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要儲存「%@」，Prism 必須從頭聽起。"
+            "value" : "要儲存「%@」，Unsung 必須從頭聽起。"
           }
         }
       }
@@ -3119,18 +3119,18 @@
         }
       }
     },
-    "Turn Prism on and play something." : {
+    "Turn Unsung on and play something." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Prism，然后播放点什么。"
+            "value" : "打开 Unsung，然后播放点什么。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟 Prism，然後播放點什麼。"
+            "value" : "開啟 Unsung，然後播放點什麼。"
           }
         }
       }
@@ -3316,13 +3316,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "声音积压时，Prism 会让一块多输出一些来赶上进度，而不是断音。"
+            "value" : "声音积压时，Unsung 会让一块多输出一些来赶上进度，而不是断音。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "聲音積壓時，Prism 會讓一塊多輸出一些來趕上進度，而不是斷音。"
+            "value" : "聲音積壓時，Unsung 會讓一塊多輸出一些來趕上進度，而不是斷音。"
           }
         }
       }
@@ -3343,34 +3343,34 @@
         }
       }
     },
-    "about 3 s behind, works the GPU hardest" : {
+    "about 2 s behind, works the GPU hardest" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "延迟约 3 秒，最耗 GPU"
+            "value" : "延迟约 2 秒，最耗 GPU"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "延遲約 3 秒，最耗 GPU"
+            "value" : "延遲約 2 秒，最耗 GPU"
           }
         }
       }
     },
-    "about 5 s behind" : {
+    "about 4 s behind" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "延迟约 5 秒"
+            "value" : "延迟约 4 秒"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "延遲約 5 秒"
+            "value" : "延遲約 4 秒"
           }
         }
       }
@@ -3503,18 +3503,18 @@
         }
       }
     },
-    "“%@” is saved once Prism has heard it from start to finish. Then saving turns off." : {
+    "“%@” is saved once Unsung has heard it from start to finish. Then saving turns off." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 从头到尾听完“%@”后就会保存它，然后关闭保存。"
+            "value" : "Unsung 从头到尾听完“%@”后就会保存它，然后关闭保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prism 從頭到尾聽完「%@」後就會儲存它，然後關閉儲存。"
+            "value" : "Unsung 從頭到尾聽完「%@」後就會儲存它，然後關閉儲存。"
           }
         }
       }

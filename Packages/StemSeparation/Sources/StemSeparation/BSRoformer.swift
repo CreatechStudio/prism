@@ -138,6 +138,46 @@ private struct L2Norm {
     func callAsFunction(_ x: MLXArray) -> MLXArray { fusedL2Norm(x, gain) }
 }
 
+/// The keys and values one attention layer keeps from the frames before a chunk (before the rotary embedding).
+/// They're kept in 8 bits, chunk by chunk, and only joined up and unpacked while the layer runs: a few seconds
+/// of all twelve layers would otherwise take more memory than the model.
+private final class AttentionMemory {
+    private struct Packed {
+        let frames: Int
+        /// Keys then values: the packed numbers, their scales and their offsets.
+        let parts: [MLXArray]
+    }
+
+    private var chunks: [Packed] = []
+    private var new: [MLXArray] = []
+
+    var arrays: [MLXArray] { chunks.flatMap(\.parts) }
+
+    /// Everything remembered followed by the new frames, and how many frames were remembered.
+    func extend(keys: MLXArray, values: MLXArray) -> (MLXArray, MLXArray, Int) {
+        new = [keys, values]
+        guard !chunks.isEmpty else { return (keys, values, 0) }
+        let joined = (0..<6).map { part in concatenated(chunks.map { $0.parts[part] }, axis: 2) }
+        let all = (0..<2).map { i in
+            let old = dequantized(joined[3 * i], scales: joined[3 * i + 1], biases: joined[3 * i + 2],
+                                  groupSize: quantizationGroupSize, bits: 8)
+            return concatenated([old.asType(new[i].dtype), new[i]], axis: 2)
+        }
+        return (all[0], all[1], chunks.reduce(0) { $0 + $1.frames })
+    }
+
+    /// Remembers the first `count` of the new frames, and forgets the oldest chunks beyond `limit` frames.
+    func keep(_ count: Int, limit: Int) {
+        chunks.append(Packed(frames: count, parts: new.flatMap { array in
+            let packed = quantized(array[0..., 0..., ..<count], groupSize: quantizationGroupSize, bits: 8)
+            return [packed.wq, packed.scales, packed.biases!]
+        }))
+        new = []
+        var total = chunks.reduce(0) { $0 + $1.frames }
+        while total > limit, chunks.count > 1 { total -= chunks.removeFirst().frames }
+    }
+}
+
 private struct Attention {
     let norm: L2Norm
     let toQKV: Linear
@@ -155,15 +195,18 @@ private struct Attention {
         self.dimHead = dimHead
     }
 
-    func callAsFunction(_ input: MLXArray) -> MLXArray {
+    /// With `memory`, also attends to what it holds from before `input`, and leaves `input`'s own there.
+    func callAsFunction(_ input: MLXArray, memory: AttentionMemory? = nil) -> MLXArray {
         let batch = input.dim(0), length = input.dim(1)
         let x = norm(input)
         // (b, n, 3·h·d) → 3 × (b, h, n, d)
         let qkv = toQKV(x).reshaped(batch, length, 3, heads, dimHead).transposed(2, 0, 3, 1, 4)
-        // Interleaved rotary embeddings, as rotary-embedding-torch applies them.
-        let q = RoPE(qkv[0], dimensions: dimHead, traditional: true, base: 10_000, scale: 1, offset: 0)
-        let k = RoPE(qkv[1], dimensions: dimHead, traditional: true, base: 10_000, scale: 1, offset: 0)
-        var out = scaledDotProductAttention(queries: q, keys: k, values: qkv[2],
+        let (keys, values, before) = memory?.extend(keys: qkv[1], values: qkv[2]) ?? (qkv[1], qkv[2], 0)
+        // Interleaved rotary embeddings, as rotary-embedding-torch applies them. Only the distance between
+        // two frames matters, so counting from the oldest one remembered keeps the angles small.
+        let q = RoPE(qkv[0], dimensions: dimHead, traditional: true, base: 10_000, scale: 1, offset: before)
+        let k = RoPE(keys, dimensions: dimHead, traditional: true, base: 10_000, scale: 1, offset: 0)
+        var out = scaledDotProductAttention(queries: q, keys: k, values: values,
                                             scale: 1 / Float(dimHead).squareRoot(), mask: nil)
         // Per-head sigmoid gates: (b, n, h) → (b, h, n, 1).
         let gates = sigmoid(toGates(x)).transposed(0, 2, 1).expandedDimensions(axis: -1)
@@ -199,10 +242,10 @@ private struct Transformer {
         }
     }
 
-    func callAsFunction(_ input: MLXArray) -> MLXArray {
+    func callAsFunction(_ input: MLXArray, memory: ArraySlice<AttentionMemory>? = nil) -> MLXArray {
         var x = input
-        for layer in layers {
-            x = layer.attention(x) + x
+        for (i, layer) in layers.enumerated() {
+            x = layer.attention(x, memory: memory.map { $0[$0.startIndex + i] }) + x
             x = layer.feedForward(x) + x
         }
         return x
@@ -231,6 +274,19 @@ private struct MaskEstimator {
 }
 
 // MARK: - Model
+
+/// What a stream leaves in the model for its next chunk.
+final class StreamMemory {
+    /// One per time-attention layer.
+    fileprivate let attention: [AttentionMemory]
+    /// The last frames' share of the samples the next ones finish: (stems · channels, nFFT − hop).
+    fileprivate var overlap: MLXArray?
+
+    fileprivate init(layers: Int) { attention = (0..<layers).map { _ in AttentionMemory() } }
+
+    /// Everything to compute along with a chunk, or the graph would grow with the stream.
+    var arrays: [MLXArray] { attention.flatMap(\.arrays) + [overlap].compactMap { $0 } }
+}
 
 /// Band-Split RoFormer (Lu et al., 2023) for music source separation, ported from
 /// mlx-audio-separator's MLX implementation (MIT).
@@ -271,12 +327,47 @@ final class BSRoformer: StemModel {
     /// masks and the inverse transform run only on the frames that reach those samples.
     func callAsFunction(_ audio: MLXArray, output: Range<Int>? = nil) -> MLXArray {
         let batch = audio.dim(0), channels = audio.dim(1), length = audio.dim(2)
-        let bins = config.nFFT / 2 + 1
-
-        // Complex spectrum, (b·c, t, f) → features (b, t, f·c·2) ordered [freq][channel][re, im].
         let spectrum = spectral.stft(audio.reshaped(batch * channels, length))
         let frames = spectrum.dim(1)
+
+        // Frames whose window touches the requested samples (the STFT is centred: frame f covers
+        // samples f·hop − nFFT/2 ..< f·hop + nFFT/2).
+        let range = output ?? 0 ..< length
+        let half = config.nFFT / 2, hop = config.hop
+        let f0 = max(0, (range.lowerBound + half - config.nFFT + hop) / hop)
+        let f1 = min(frames, (range.upperBound - 1 + half) / hop + 1)
+        let separated = separate(spectrum, batch: batch, used: f0 ..< f1)
+        return spectral.istft(separated, firstFrame: f0, totalFrames: frames, samples: range)
+            .reshaped(batch, config.instruments.count, channels, range.count)
+    }
+
+    func makeMemory() -> StreamMemory { StreamMemory(layers: config.depth * config.timeTransformerDepth) }
+
+    /// The next frames of a stream. `audio` is (channels, samples): the frames' windows, end to end. They are
+    ///  - `settling` frames that have come out already, but are only now remembered for good, having since
+    ///    been seen with more of what follows them;
+    ///  - the new frames, which come back as (stems, channels, frames · hop) samples, starting where the
+    ///    first one's window does;
+    ///  - `lookahead` frames that only show what comes next.
+    /// As many of the oldest frames as there are new ones go into `memory`, and up to `limit` stay there. The
+    /// rest must be sent again.
+    func stream(_ audio: MLXArray, settling: Int, lookahead: Int, limit: Int, memory: StreamMemory) -> MLXArray {
+        let channels = audio.dim(0)
+        let spectrum = spectral.frames(of: audio)
+        let new = spectrum.dim(1) - settling - lookahead
+        let separated = separate(spectrum, batch: 1, used: settling ..< settling + new, memory: memory)
+        for layer in memory.attention { layer.keep(new, limit: limit) }
+        let (samples, overlap) = spectral.overlapAdd(separated, onto: memory.overlap)
+        memory.overlap = overlap
+        return samples.reshaped(config.instruments.count, channels, new * config.hop)
+    }
+
+    /// Spectrum of the mix, (b·c, t, f) → spectra of the stems for the frames in `used`, (b·s·c, used, f).
+    private func separate(_ spectrum: MLXArray, batch: Int, used range: Range<Int>, memory: StreamMemory? = nil) -> MLXArray {
+        let channels = config.channels, bins = config.nFFT / 2 + 1
+        let frames = spectrum.dim(1), used = range.count
         let real = spectrum.realPart(), imag = spectrum.imaginaryPart()
+        // Features (b, t, f·c·2) ordered [freq][channel][re, im].
         // The transformer runs in the weights' precision; the STFT and masking stay in float32.
         let features = stacked([real, imag], axis: -1)
             .reshaped(batch, channels, frames, bins, 2)
@@ -288,26 +379,20 @@ final class BSRoformer: StemModel {
         let splits = split(features, indices: bandSplitPoints, axis: -1)
         var x = stacked(zip(splits, bandSplit).map { $1.linear($1.norm($0)) }, axis: -2)
 
-        // Frames whose window touches the requested samples (the STFT is centred: frame f covers
-        // samples f·hop − nFFT/2 ..< f·hop + nFFT/2).
-        let range = output ?? 0 ..< length
-        let half = config.nFFT / 2, hop = config.hop
-        let f0 = max(0, (range.lowerBound + half - config.nFFT + hop) / hop)
-        let f1 = min(frames, (range.upperBound - 1 + half) / hop + 1)
-        let used = f1 - f0
-
         let bands = x.dim(2), dim = config.dim
         for (index, block) in blocks.enumerated() {
             // Attend across time within each band, then across bands within each frame.
             var y = x.transposed(0, 2, 1, 3).reshaped(batch * bands, frames, dim)
-            y = block.time(y)
+            y = block.time(y, memory: memory?.attention.dropFirst(index * config.timeTransformerDepth))
             x = y.reshaped(batch, bands, frames, dim).transposed(0, 2, 1, 3)
             // The last frequency transformer works frame by frame, so it only needs the used frames.
             let last = index == blocks.count - 1
-            if last { x = x[0..., f0 ..< f1] }
+            if last { x = x[0..., range] }
             let count = last ? used : frames
             y = block.freq(x.reshaped(batch * count, bands, dim))
             x = y.reshaped(batch, count, bands, dim)
+            // One block at a time, or the unpacked memories of several wait for the GPU at once (0.6 GB more).
+            if memory != nil { eval(x) }
         }
         x = finalNorm(x)
 
@@ -317,8 +402,8 @@ final class BSRoformer: StemModel {
             .reshaped(batch, stems, used, bins, channels, 2)
             .asType(.float32)
         let maskReal = masks[.ellipsis, 0], maskImag = masks[.ellipsis, 1]
-        let mixReal = real.reshaped(batch, channels, frames, bins)[0..., 0..., f0 ..< f1].transposed(0, 2, 3, 1).expandedDimensions(axis: 1)
-        let mixImag = imag.reshaped(batch, channels, frames, bins)[0..., 0..., f0 ..< f1].transposed(0, 2, 3, 1).expandedDimensions(axis: 1)
+        let mixReal = real.reshaped(batch, channels, frames, bins)[0..., 0..., range].transposed(0, 2, 3, 1).expandedDimensions(axis: 1)
+        let mixImag = imag.reshaped(batch, channels, frames, bins)[0..., 0..., range].transposed(0, 2, 3, 1).expandedDimensions(axis: 1)
         let outReal = mixReal * maskReal - mixImag * maskImag
         let outImag = mixReal * maskImag + mixImag * maskReal
 
@@ -326,8 +411,6 @@ final class BSRoformer: StemModel {
         let toFrames = { (part: MLXArray) in
             part.transposed(0, 1, 4, 2, 3).reshaped(batch * stems * channels, used, bins)
         }
-        let separated = toFrames(outReal) + toFrames(outImag) * MLXArray(real: 0, imaginary: 1)
-        return spectral.istft(separated, firstFrame: f0, totalFrames: frames, samples: range)
-            .reshaped(batch, stems, channels, range.count)
+        return toFrames(outReal) + toFrames(outImag) * MLXArray(real: 0, imaginary: 1)
     }
 }

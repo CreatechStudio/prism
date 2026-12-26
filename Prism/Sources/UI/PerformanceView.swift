@@ -27,7 +27,7 @@ struct PerformanceView: View {
                     Section(title: "Closest calls", caption: "Separated audio still queued when each chunk landed. At zero you hear a gap.") {
                         HeadroomChart(chunks: window.chunks)
                     }
-                    Section(title: "GPU", caption: "The whole GPU's utilisation, and the part of it that is Prism.") {
+                    Section(title: "GPU", caption: "The whole GPU's utilisation, and the part of it that is Unsung.") {
                         GPUChart(samples: window.samples)
                     }
                     Section(title: "Findings", caption: nil) {
@@ -37,7 +37,7 @@ struct PerformanceView: View {
                     }
                 } else {
                     ContentUnavailableView("No measurements yet", systemImage: "gauge.with.dots.needle.33percent",
-                                           description: Text(model.isOn ? "Play something and Prism will start measuring." : "Turn Prism on and play something."))
+                                           description: Text(model.isOn ? "Play something and Unsung will start measuring." : "Turn Unsung on and play something."))
                         .frame(maxWidth: .infinity, minHeight: 300)
                 }
                 if let url = perf.fileURL {
@@ -197,7 +197,7 @@ private struct GPUChart: View {
                         .foregroundStyle(Color.secondary.opacity(0.25))
                         .interpolationMethod(.monotone)
                 }
-                LineMark(x: .value("Time", sample.time), y: .value("GPU", sample.gpuPrism), series: .value("Who", "Prism"))
+                LineMark(x: .value("Time", sample.time), y: .value("GPU", sample.gpuPrism), series: .value("Who", "Unsung"))
                     .foregroundStyle(Palette.accent)
                     .interpolationMethod(.monotone)
             }

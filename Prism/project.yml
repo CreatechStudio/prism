@@ -57,8 +57,9 @@ targets:
     settings:
       groups: [Swift]
       base:
+        # From before the app was called Unsung. Settings, permissions and updates all depend on it, so it stays.
         PRODUCT_BUNDLE_IDENTIFIER: com.createchstudio.prism
-        PRODUCT_NAME: Prism
+        PRODUCT_NAME: Unsung
         INFOPLIST_FILE: Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Resources/Prism.entitlements
         ENABLE_HARDENED_RUNTIME: YES
@@ -73,7 +74,7 @@ targets:
         Debug:
           SWIFT_OPTIMIZATION_LEVEL: "-O"
 
-  # Compiles the app's code in rather than running inside the app: a second Prism would quit at once, or tap the music.
+  # Compiles the app's code in rather than running inside the app: a second Unsung would quit at once, or tap the music.
   PrismTests:
     type: bundle.unit-test
     platform: macOS

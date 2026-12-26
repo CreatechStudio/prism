@@ -93,15 +93,15 @@ private struct SaveOptions: View {
         if model.source.file != nil { return String(localized: "The whole file is split at once, faster than it plays.") }
         if case .one(let song) = model.saver.saving {
             if !model.nowPlaying.supportsTransport {
-                return String(localized: "Prism can't tell which song \(model.source.name) is playing, so it saves until the sound stops, then turns saving off.")
+                return String(localized: "Unsung can't tell which song \(model.source.name) is playing, so it saves until the sound stops, then turns saving off.")
             }
-            guard let song else { return String(localized: "The next song is saved once Prism has heard it from start to finish. Then saving turns off.") }
-            return String(localized: "“\(song.title)” is saved once Prism has heard it from start to finish. Then saving turns off.")
+            guard let song else { return String(localized: "The next song is saved once Unsung has heard it from start to finish. Then saving turns off.") }
+            return String(localized: "“\(song.title)” is saved once Unsung has heard it from start to finish. Then saving turns off.")
         }
         if model.nowPlaying.supportsTransport {
-            return String(localized: "A song is saved once Prism has heard it from start to finish. Pausing is fine; skipping around in it isn't.")
+            return String(localized: "A song is saved once Unsung has heard it from start to finish. Pausing is fine; skipping around in it isn't.")
         }
-        return String(localized: "Prism can't tell which song \(model.source.name) is playing, so it saves each stretch of sound under the time it started.")
+        return String(localized: "Unsung can't tell which song \(model.source.name) is playing, so it saves each stretch of sound under the time it started.")
     }
 
     private var status: String? {

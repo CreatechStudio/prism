@@ -17,7 +17,7 @@ nonisolated enum PromoCommands {
         try file.write(from: buffer)
     }
 
-    /// `Prism --capture-app <bundle id> --seconds s --out file.wav`
+    /// `Unsung --capture-app <bundle id> --seconds s --out file.wav`
     ///
     /// Records an app through the same tap the live engine uses. The app is muted while it runs,
     /// and nothing goes to the speakers.
@@ -55,7 +55,7 @@ nonisolated enum PromoCommands {
         }
     }
 
-    /// `Prism --promo-stems <audio> --out dir`
+    /// `Unsung --promo-stems <audio> --out dir`
     ///
     /// Runs a whole file through the streaming separator with the Studio plan: the stems the live
     /// engine would produce, sample-aligned with the input, one WAV each at 44.1 kHz.

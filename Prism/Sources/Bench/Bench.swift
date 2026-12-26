@@ -3,7 +3,7 @@ import Foundation
 import MLX
 import StemSeparation
 
-/// `Prism --bench <audio> [--offset s] [--seconds s] [--out dir] [--plans name,…]`
+/// `Unsung --bench <audio> [--offset s] [--seconds s] [--out dir] [--plans name,…]`
 ///
 /// Streams an excerpt through each plan as fast as the GPU allows and compares the stems with an
 /// offline separation of the same excerpt (full quality), printing per-stem SDR and the
@@ -15,13 +15,18 @@ nonisolated enum Bench {
         let plan: StreamingPlan
     }
 
-    /// Parses `bf16:9.3/1/1[/0.05]` (precision:context/step/lookahead[/crossfade], seconds).
+    /// Parses `bf16:9.3/1/1[/0.05]` (precision:context/step/lookahead[/crossfade], seconds), or
+    /// `bf16:6/0.5/0.5/m1` for one that remembers, settling 1 s.
     static func candidate(_ name: String) -> Candidate? {
         let parts = name.split(separator: ":")
         guard parts.count == 2, let precision = ["f32": ComputePrecision.float32, "bf16": .bfloat16, "f16": .float16, "q8": .int8, "q4": .int4][String(parts[0])]
         else { return nil }
         let numbers = parts[1].split(separator: "/").compactMap { Double($0) }
         guard numbers.count >= 3 else { return nil }
+        if let settling = name.split(separator: "/m").last.flatMap({ Double($0) }) {
+            return Candidate(name: name, precision: precision,
+                             plan: .remembering(numbers[0], step: numbers[1], lookahead: numbers[2], settling: settling))
+        }
         return Candidate(name: name, precision: precision,
                          plan: .seconds(context: numbers[0], step: numbers[1], lookahead: numbers[2],
                                         crossfade: numbers.count > 3 ? numbers[3] : 0.05))
@@ -56,6 +61,7 @@ nonisolated enum Bench {
                           to: out, name: "offline")
             }
 
+            Memory.cacheLimit = PrismModel.cacheLimit
             var separators: [ComputePrecision: ChunkSeparator] = [:]
             print("plan".padding(toLength: 22, withPad: " ", startingAt: 0)
                   + "latency  chunk ms (p95)  load   " + names.map { $0.prefix(6).padding(toLength: 7, withPad: " ", startingAt: 0) }.joined()
@@ -74,11 +80,15 @@ nonisolated enum Bench {
                 while streaming.canProcess { _ = streaming.process() }
                 streaming.reset()
 
-                streaming.append(left: audio.left, right: audio.right)
                 Memory.peakMemory = 0
                 var outputs = [[Float]](repeating: [], count: streaming.outputChannels)
                 var times: [Double] = []
-                while streaming.canProcess {
+                // A little at a time, as it comes in live: given everything at once, it would take the long
+                // steps meant for catching up.
+                for start in stride(from: 0, to: length, by: 512) {
+                    let piece = start ..< min(start + 512, length)
+                    streaming.append(left: Array(audio.left[piece]), right: Array(audio.right[piece]))
+                    guard streaming.canProcess else { continue }
                     started = clock.now
                     let block = streaming.process()
                     times.append((clock.now - started).seconds)

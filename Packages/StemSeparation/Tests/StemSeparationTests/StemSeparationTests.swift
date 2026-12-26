@@ -35,6 +35,91 @@ import Testing
         #expect(energy.firstIndex(of: energy.max()!) == 8)
     }
 
+    /// Without attention across time, frames don't depend on each other, so a stream that lines everything up
+    /// gives exactly what one pass over the whole clip does, whatever its steps.
+    @Test(arguments: [(0.0, 0.1), (0.2, 0.1), (0.2, 0.0)]) func rememberingLinesUpWithOnePass(settling: Double, lookahead: Double) throws {
+        let model = try BSRoformer(weights: Self.randomWeights(acrossTime: false), config: Self.small)
+        let clip = (0..<2).map { _ in (0..<66_150).map { _ in Float.random(in: -0.5...0.5) } }
+        let whole = model(MLXArray(clip[0] + clip[1], [1, 2, clip[0].count]))[0].reshaped(4, clip[0].count)
+        let streaming = StreamingSeparator(separator: ChunkSeparator(config: Self.small, model: model),
+                                           plan: .remembering(0.5, step: 0.15, lookahead: lookahead, settling: settling))
+        var output = [[Float]](repeating: [], count: 6)
+        // A pile-up in the middle, as when the model falls behind.
+        for piece in [0 ..< 9_000, 9_000 ..< 20_000, 20_000 ..< 50_000, 50_000 ..< 66_150] {
+            streaming.append(left: Array(clip[0][piece]), right: Array(clip[1][piece]))
+            while streaming.canProcess { for (c, block) in streaming.process().enumerated() { output[c] += block } }
+        }
+        let count = output[0].count
+        #expect(count > 40_000 && output.allSatisfy { $0.count == count })
+        #expect(output[4] == Array(clip[0].prefix(count)) && output[5] == Array(clip[1].prefix(count)))
+        for c in 0..<4 {
+            // One pass mirrors the clip before its start, where a stream has silence.
+            let error = abs(MLXArray(output[c])[2_048...] - whole[c][2_048 ..< count]).max().item(Float.self)
+            #expect(error < 1e-3, "channel \(c): max error \(error)")
+        }
+    }
+
+    /// What's remembered has to reach the frames after it, and not beyond the plan's context.
+    @Test func rememberingReachesBackAsFarAsTheContext() throws {
+        let model = try BSRoformer(weights: Self.randomWeights(acrossTime: true), config: Self.small)
+        func last(changing sample: Int) -> [Float] {
+            var clip = (0..<88_200).map { sin(Float($0) * 0.05) * 0.3 }
+            for i in sample ..< sample + 4_410 { clip[i] = -clip[i] * 2 }
+            let streaming = StreamingSeparator(separator: ChunkSeparator(config: Self.small, model: model),
+                                               plan: .remembering(0.5, step: 0.1, lookahead: 0.1, settling: 0))
+            var output: [Float] = []
+            for start in stride(from: 0, to: clip.count, by: 441) {
+                streaming.append(left: Array(clip[start ..< start + 441]), right: Array(clip[start ..< start + 441]))
+                if streaming.canProcess { output = streaming.process()[0] }
+            }
+            return output
+        }
+        #expect(last(changing: 60_000) != last(changing: 61_000))
+        // Two blocks deep, a change can be passed on once, so it takes twice the context to be forgotten.
+        #expect(last(changing: 10_000) == last(changing: 11_000))
+    }
+
+    static let small: BSRoformerConfig = {
+        var config = BSRoformerConfig(freqsPerBand: [25, 100, 900], instruments: ["one", "two"])
+        config.dim = 64
+        config.depth = 2
+        config.dimHead = 64
+        config.heads = 2
+        config.mlpExpansion = 2
+        return config
+    }()
+
+    static func randomWeights(acrossTime: Bool) -> [String: MLXArray] {
+        let c = small, inner = c.heads * c.dimHead, hidden = c.dim * c.mlpExpansion
+        var weights: [String: MLXArray] = ["final_norm.weight": MLXArray.ones([c.dim])]
+        func linear(_ name: String, _ inputs: Int, _ outputs: Int, bias: Bool = true) {
+            weights["\(name).weight"] = MLXRandom.normal([outputs, inputs]) / Float(inputs).squareRoot()
+            if bias { weights["\(name).bias"] = MLXArray.zeros([outputs]) }
+        }
+        for (i, bins) in c.freqsPerBand.enumerated() {
+            weights["band_split.to_features_\(i).norm.weight"] = MLXArray.ones([bins * 4])
+            linear("band_split.to_features_\(i).linear", bins * 4, c.dim)
+            for stem in c.instruments.indices {
+                linear("mask_estimators_\(stem).to_freqs_\(i).layers.0", c.dim, hidden)
+                linear("mask_estimators_\(stem).to_freqs_\(i).layers.2", hidden, bins * 8)
+            }
+        }
+        for block in 0..<c.depth {
+            for axis in ["time", "freq"] {
+                let prefix = "layers_\(block).\(axis)_transformer.layers_0"
+                weights["\(prefix).attn.norm.weight"] = MLXArray.ones([c.dim])
+                linear("\(prefix).attn.to_qkv", c.dim, inner * 3, bias: false)
+                linear("\(prefix).attn.to_gates", c.dim, c.heads)
+                linear("\(prefix).attn.to_out.layers.0", inner, c.dim, bias: false)
+                if axis == "time", !acrossTime { weights["\(prefix).attn.to_out.layers.0.weight"] = MLXArray.zeros([c.dim, inner]) }
+                weights["\(prefix).ff.net.layers.0.weight"] = MLXArray.ones([c.dim])
+                linear("\(prefix).ff.net.layers.1", c.dim, hidden)
+                linear("\(prefix).ff.net.layers.4", hidden, c.dim)
+            }
+        }
+        return weights
+    }
+
     @Test func chunkStartsCoverTheTail() {
         #expect(StemSplitter.chunkStarts(length: 882_000, chunk: 409_600, step: 352_800) == [0, 352_800, 472_400])
         #expect(StemSplitter.chunkStarts(length: 409_600, chunk: 409_600, step: 352_800) == [0])

@@ -18,7 +18,7 @@ final class SongSaver {
     /// Tells a running recorder about a change, the user's presets included.
     func updateRecorder() { recorder()?.update(settings) }
 
-    /// Which live songs to save. Not kept between launches: Prism asks each time.
+    /// Which live songs to save. Not kept between launches: Unsung asks each time.
     private(set) var saving = SongRecorder.Scope.off
     /// True from launch until the user has said whether to save songs.
     private(set) var asksToSave = true
@@ -108,8 +108,13 @@ final class SongSaver {
             updateRecorder()
         }
     }
+    /// Music/Unsung, or Music/Prism for someone who saved songs there before the app changed its name.
+    private static var defaultSaveFolder: URL {
+        let old = URL.musicDirectory.appendingPathComponent("Prism", isDirectory: true)
+        return FileManager.default.fileExists(atPath: old.path) ? old : URL.musicDirectory.appendingPathComponent("Unsung", isDirectory: true)
+    }
     var saveFolder = UserDefaults.standard.string(forKey: "saveFolder").map { URL(fileURLWithPath: $0, isDirectory: true) }
-        ?? URL.musicDirectory.appendingPathComponent("Prism", isDirectory: true) {
+        ?? defaultSaveFolder {
         didSet {
             UserDefaults.standard.set(saveFolder.path, forKey: "saveFolder")
             updateRecorder()

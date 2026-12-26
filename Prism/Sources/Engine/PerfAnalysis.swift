@@ -1,7 +1,7 @@
 import Foundation
 
 /// Turns perf records into numbers and plain-language findings (shared by the Performance window
-/// and `Prism --perf-report`).
+/// and `Unsung --perf-report`).
 struct PerfAnalysis {
     struct Finding: Identifiable {
         enum Severity: Int, Comparable {
@@ -106,7 +106,7 @@ struct PerfAnalysis {
 
         if s.underruns > 0 || s.lateChunks > 0 {
             add(.warning, "\(max(s.underruns, s.lateChunks)) dropouts",
-                "The slowest chunk took \(ms(s.worst)) against a \(ms(s.step)) step. Each dropout makes Prism buffer more, so they get rarer, at the cost of delay.")
+                "The slowest chunk took \(ms(s.worst)) against a \(ms(s.step)) step. Each dropout makes Unsung buffer more, so they get rarer, at the cost of delay.")
         } else {
             add(.good, "No dropouts",
                 "Closest call: \(s.minHeadroom, specifier: "%.2f") s of audio still buffered when a chunk landed.")
@@ -144,7 +144,7 @@ struct PerfAnalysis {
         }
         if s.p95 > s.p50 * 1.6 {
             add(.note, "Uneven chunk times",
-                "Slow chunks take \(s.p95 / s.p50, specifier: "%.1f")× as long as typical ones. Prism has to buffer for the slow ones, so steadier chunks would mean less delay.")
+                "Slow chunks take \(s.p95 / s.p50, specifier: "%.1f")× as long as typical ones. Unsung has to buffer for the slow ones, so steadier chunks would mean less delay.")
         }
         if s.thermalTrouble > 0.05 {
             add(.warning, "Thermal throttling",
@@ -160,7 +160,7 @@ struct PerfAnalysis {
             add(s.overloads > 0 ? .warning : .note,
                 s.overloads > 0 ? "\(s.overloads) audio glitches" : "\(s.lateCallbacks) late audio callbacks",
                 waited
-                    ? "The slowest callback took \(f(s.callbackPeak)) of its \(f(s.callbackBudget)) buffer but only used \(f(s.callbackPeakCPU)) of CPU: the system kept the audio thread waiting, so this is load on the Mac rather than Prism's code."
+                    ? "The slowest callback took \(f(s.callbackPeak)) of its \(f(s.callbackBudget)) buffer but only used \(f(s.callbackPeakCPU)) of CPU: the system kept the audio thread waiting, so this is load on the Mac rather than Unsung's code."
                     : "The slowest callback took \(f(s.callbackPeak)) of its \(f(s.callbackBudget)) buffer but only used \(f(s.callbackPeakCPU)) of CPU.")
         }
         if s.catchUpChunks > 0 {

@@ -3,7 +3,7 @@ import AVFoundation
 import Foundation
 import StemSeparation
 
-/// `Prism --live-test <audio> [--offset s] [--seconds s] [--mode balanced] [--out dir]`
+/// `Unsung --live-test <audio> [--offset s] [--seconds s] [--mode balanced] [--out dir]`
 ///
 /// The whole live path without a sound: plays an excerpt with `afplay`, taps that process (which
 /// mutes it), runs the real engine with the speakers silenced, records what would have played
@@ -31,8 +31,7 @@ enum LiveTest {
 
             print("Loading model (\(mode.title): \(mode.plan))")
             let separator = try ChunkSeparator(weights: ModelLocation.sw, precision: .bfloat16)
-            let warm = [Float](repeating: 1e-4, count: mode.plan.context)
-            warm.withUnsafeBufferPointer { _ = separator.separate(left: $0.baseAddress!, right: $0.baseAddress!, count: mode.plan.context) }
+            separator.warmUp(mode.plan)
 
             let player = Process()
             player.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")

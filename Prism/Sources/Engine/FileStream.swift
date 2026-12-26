@@ -7,7 +7,7 @@ nonisolated final class AudioFileReader {
     struct Unreadable: LocalizedError {
         let name: String
         var errorDescription: String? {
-            String(localized: "Prism couldn't open “\(name)”. It may be damaged, protected, or in a format macOS can't play.")
+            String(localized: "Unsung couldn't open “\(name)”. It may be damaged, protected, or in a format macOS can't play.")
         }
     }
 
@@ -16,7 +16,7 @@ nonisolated final class AudioFileReader {
         let name: String
         let cause: any Error
         var errorDescription: String? {
-            String(localized: "Prism couldn't read the rest of “\(name)”. The file may be damaged, or its disk may have been disconnected.")
+            String(localized: "Unsung couldn't read the rest of “\(name)”. The file may be damaged, or its disk may have been disconnected.")
         }
     }
 

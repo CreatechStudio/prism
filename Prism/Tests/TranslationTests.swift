@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// The languages Prism follows the system in. Missing words would show up in English, and a wrong placeholder can crash.
+/// The languages Unsung follows the system in. Missing words would show up in English, and a wrong placeholder can crash.
 struct TranslationTests {
     private struct Catalog: Decodable {
         struct Entry: Decodable { var shouldTranslate: Bool?; var localizations: [String: Localization]? }
@@ -28,7 +28,7 @@ struct TranslationTests {
         }
     }
 
-    /// Saved songs are found again by name, whatever language Prism is in.
+    /// Saved songs are found again by name, whatever language Unsung is in.
     @Test func savedFilesKeepTheirEnglishNames() {
         #expect(Preset.builtIn.map(\.title) == ["Original", "Instrumental", "Karaoke", "A Cappella", "Rhythm"])
     }

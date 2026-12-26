@@ -2,8 +2,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Palette {
-    /// Prism's one accent.
-    static let accent = Color(hex: 0x7B6CFF)
+    /// Unsung's one accent: Createch's blue, lighter in dark mode so it stands out there and white text still reads on it.
+    static let accent = Color("BrandBlue")
 }
 
 struct PrismPanel: View {
@@ -94,7 +94,7 @@ private struct NowPlayingHeader: View {
             Spacer(minLength: 8)
             if model.nowPlaying.supportsTransport { LyricsButton(model: model) }
             // A failed start shows as off, so turning it on is the retry.
-            Toggle("Prism", isOn: Binding(get: { model.isOn && !model.isFailed }, set: { model.setOn($0) }))
+            Toggle("Unsung", isOn: Binding(get: { model.isOn && !model.isFailed }, set: { model.setOn($0) }))
                 .toggleStyle(.switch)
                 .labelsHidden()
                 .tint(Palette.accent)
@@ -111,7 +111,7 @@ private struct NowPlayingHeader: View {
         if let track = model.nowPlaying.track, !track.artist.isEmpty { return track.artist }
         if model.source.file != nil { return String(localized: "Audio file") }
         if model.source.target == .system { return String(localized: "Everything this Mac plays") }
-        // Only Spotify and Music say what they're playing; for other apps Prism can't tell.
+        // Only Spotify and Music say what they're playing; for other apps Unsung can't tell.
         return model.nowPlaying.supportsTransport ? String(localized: "Nothing playing") : String(localized: "Everything \(model.source.name) plays")
     }
 }
@@ -163,7 +163,7 @@ private struct SourceMenu: View {
 
     var body: some View {
         Menu {
-            // Toggles, so the menu ticks the source Prism is listening to.
+            // Toggles, so the menu ticks the source Unsung is listening to.
             ForEach(model.sources) { source in
                 Toggle(isOn: Binding(get: { model.source == source }, set: { _ in model.select(source) })) {
                     if let icon = source.icon {
@@ -333,7 +333,7 @@ private struct PresetNaming: View {
             Text("Save Mix as Preset").font(.headline)
             TextField("Name", text: $name).onSubmit(save)
             if isBuiltIn {
-                Text("Prism already has a preset with that name.").font(.caption).foregroundStyle(.secondary)
+                Text("Unsung already has a preset with that name.").font(.caption).foregroundStyle(.secondary)
             }
             HStack {
                 Spacer()
@@ -542,7 +542,7 @@ private struct Footer: View {
                 Toggle("Hide Dock Icon When Window Is Closed", isOn: $hidesDockIcon)
                     .disabled(!showsMenuBarIcon)
                 Divider()
-                Button("Quit Prism") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                Button("Quit Unsung") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13, weight: .semibold))
@@ -661,7 +661,7 @@ private struct PermissionNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "lock.fill", tint: .orange,
-                   text: String(localized: "Prism can't hear anything yet. If something is playing, allow Prism under Screen & System Audio Recording, then turn it off and on."))
+                   text: String(localized: "Unsung can't hear anything yet. If something is playing, allow Unsung under Screen & System Audio Recording, then turn it off and on."))
             Button("Open Privacy Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
             }
@@ -677,7 +677,7 @@ private struct AutomationNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "hand.raised.fill", tint: .orange,
-                   text: String(localized: "Prism isn't allowed to control \(app), so play, pause and skip won't work. Allow it under Automation."))
+                   text: String(localized: "Unsung isn't allowed to control \(app), so play, pause and skip won't work. Allow it under Automation."))
             Button("Open Automation Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
             }
@@ -718,7 +718,7 @@ private struct StartOverNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "arrow.counterclockwise", tint: Palette.accent,
-                   text: String(localized: "To save “\(title)”, Prism has to hear it from the start."))
+                   text: String(localized: "To save “\(title)”, Unsung has to hear it from the start."))
             Button("Start Over") { model.saver.startOver() }
                 .buttonStyle(.glass)
                 .controlSize(.small)

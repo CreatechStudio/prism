@@ -52,13 +52,13 @@ final class Lyrics {
         searchID = nil
     }
 
-    /// The player went somewhere else, and Prism dropped what it hadn't played yet.
+    /// The player went somewhere else, and Unsung dropped what it hadn't played yet.
     func jumped(_ engine: LiveEngine?) {
         clicked = nil
         if let engine { timeline.jumped(fed: engine.clock.fed) }
     }
 
-    /// Plays on from a line. The words go there at once; the sound takes as long as Prism is behind.
+    /// Plays on from a line. The words go there at once; the sound takes as long as Unsung is behind.
     func play(from seconds: Double, in model: PrismModel) {
         // The next song has already started in the player, so this one can't be moved around in any more.
         guard heardID == model.nowPlaying.track?.id else { return }
@@ -82,7 +82,7 @@ final class Lyrics {
             timeline = LyricsTimeline()
         }
         if let clicked, Date().timeIntervalSince(clicked) < 1 { return }
-        guard let engine else {   // Prism is off, so the player is what's heard
+        guard let engine else {   // Unsung is off, so the player is what's heard
             heardID = track.id
             show(at: position, playing: player.isPlaying)
             return
@@ -124,7 +124,7 @@ final class Lyrics {
                     return
                 }
                 // Music fetches its lyrics as the song starts, so it gets a moment before anyone else is asked.
-                // After that Prism keeps looking: opening the lyrics in Music brings Apple's own.
+                // After that Unsung keeps looking: opening the lyrics in Music brings Apple's own.
                 if entries[track.id]?.searched == false, tries >= 2 || !fromMusic {
                     let found = await LRCLIB.find(song, album: track.album)
                     guard !Task.isCancelled else { return }

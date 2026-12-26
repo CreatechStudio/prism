@@ -5,7 +5,7 @@ import MLX
 import StemSeparation
 import SwiftUI
 
-/// How far behind real time Prism plays, traded against how much the model hears before deciding.
+/// How far behind real time Unsung plays, traded against how much the model hears before deciding.
 nonisolated enum LatencyMode: String, CaseIterable, Identifiable {
     case responsive, balanced, studio
     var id: Self { self }
@@ -20,16 +20,16 @@ nonisolated enum LatencyMode: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .responsive: String(localized: "about 3 s behind, works the GPU hardest")
-        case .balanced: String(localized: "about 5 s behind")
+        case .responsive: String(localized: "about 2 s behind, works the GPU hardest")
+        case .balanced: String(localized: "about 4 s behind")
         case .studio: String(localized: "about 8 s behind, cleanest and lightest")
         }
     }
 
     var plan: StreamingPlan {
         switch self {
-        case .responsive: .seconds(context: 9.3, step: 1, lookahead: 0.5)
-        case .balanced: .seconds(context: 9.3, step: 2, lookahead: 1)
+        case .responsive: .remembering(6, step: 0.5, lookahead: 1, settling: 1)
+        case .balanced: .remembering(6, step: 1, lookahead: 2, settling: 0)
         case .studio: .seconds(context: 9.3, step: 3, lookahead: 3)
         }
     }
@@ -49,7 +49,7 @@ final class PrismModel {
 
     private(set) var status = Status.off {
         didSet {
-            // Once Prism is listening, the first-run setup page has done its job.
+            // Once Unsung is listening, the first-run setup page has done its job.
             switch status {
             case .waiting, .live: settingUp = false
             default: break
@@ -73,7 +73,7 @@ final class PrismModel {
     let mixer = Mixer()
     let saver: SongSaver
     private let musicVolume: MusicVolume
-    /// Keeps the original out of screen sharing, which would otherwise get it as well as Prism's mix. On
+    /// Keeps the original out of screen sharing, which would otherwise get it as well as Unsung's mix. On
     /// unless the user turned it off.
     var hidesOriginal = UserDefaults.standard.object(forKey: "hidesOriginal") as? Bool ?? true {
         didSet {
@@ -91,7 +91,7 @@ final class PrismModel {
     private var listeners: [AudioListener] = []
     private var statsTimer: Timer?
     private var silentSince: Date?
-    /// Set once the tap has delivered any sound, which proves Prism is allowed to record it.
+    /// Set once the tap has delivered any sound, which proves Unsung is allowed to record it.
     private var heardAudio = false
     @ObservationIgnored private let output = OutputWatcher()
     @ObservationIgnored private let installer = ModelInstaller()
@@ -205,7 +205,7 @@ final class PrismModel {
         open(url)
     }
 
-    /// Plays a file through Prism, turning it on if it's off.
+    /// Plays a file through Unsung, turning it on if it's off.
     func open(_ url: URL) {
         let file = AudioSource.file(url)
         if file == source {   // the same file again starts over
@@ -247,7 +247,7 @@ final class PrismModel {
 
     // MARK: Screen sharing
 
-    /// Music is only turned down while Prism is there to turn it back up.
+    /// Music is only turned down while Unsung is there to turn it back up.
     private func updateMusicVolume() {
         if hidesOriginal, canHideOriginal, engine != nil { musicVolume.lower() } else if musicVolume.isLowering { musicVolume.restore() }
     }
@@ -267,7 +267,7 @@ final class PrismModel {
         guard status == .off else { return }
         UserDefaults.standard.set(true, forKey: "on")
         if separator != nil {
-            // The model stays loaded while Prism is off, so turning back on is instant.
+            // The model stays loaded while Unsung is off, so turning back on is instant.
             status = .loading
             startListening()
             rebuild()
@@ -278,7 +278,7 @@ final class PrismModel {
         }
     }
 
-    /// True from a first-run download until Prism is up, so the panel shows its setup page throughout.
+    /// True from a first-run download until Unsung is up, so the panel shows its setup page throughout.
     private(set) var settingUp = false
     var showsSetup: Bool {
         guard settingUp else { return false }
@@ -298,6 +298,9 @@ final class PrismModel {
         }
     }
 
+    /// About what one chunk needs besides the weights and what the model remembers.
+    nonisolated static let cacheLimit = 1_200_000_000
+
     private func load() {
         status = .loading
         let plan = mode.plan
@@ -305,12 +308,11 @@ final class PrismModel {
             do {
                 let separator = try ChunkSeparator(weights: ModelLocation.sw, precision: .bfloat16)
                 // MLX keeps freed buffers for reuse and by default lets that cache grow to gigabytes.
-                // One chunk peaks at about 1.5 GB, so this still covers reuse, and the rest of the
-                // Mac gets its memory back (paging under pressure is what made the audio glitch).
-                Memory.cacheLimit = 1_600_000_000
+                // This still covers reuse, and the rest of the Mac gets its memory back (paging under
+                // pressure is what made the audio glitch).
+                Memory.cacheLimit = PrismModel.cacheLimit
                 // Compile the kernels for this chunk size now, not on the first second of music.
-                let silence = [Float](repeating: 1e-4, count: plan.context)
-                silence.withUnsafeBufferPointer { s in _ = separator.separate(left: s.baseAddress!, right: s.baseAddress!, count: plan.context) }
+                separator.warmUp(plan)
                 await MainActor.run {
                     self.separator = separator
                     guard self.status == .loading else { return }
@@ -323,7 +325,7 @@ final class PrismModel {
                 if damaged { try? FileManager.default.removeItem(at: ModelLocation.sw) }
                 await MainActor.run {
                     self.settingUp = false   // the download itself worked; show this in the normal panel
-                    self.status = .failed(damaged ? String(localized: "Prism's model file was damaged, so it has been removed. Turn Prism on to download it again.")
+                    self.status = .failed(damaged ? String(localized: "Unsung's model file was damaged, so it has been removed. Turn Unsung on to download it again.")
                                                   : error.localizedDescription)
                 }
             }
@@ -463,7 +465,7 @@ final class PrismModel {
         if engine.hasFailed {
             engine.stop()
             self.engine = nil
-            status = .failed(String(localized: "Prism stopped because the GPU kept reporting errors. Turn Prism on to try again."))
+            status = .failed(String(localized: "Unsung stopped because the GPU kept reporting errors. Turn Unsung on to try again."))
             return
         }
         let latest = engine.stats
@@ -504,7 +506,7 @@ final class PrismModel {
     }
 
     private var sourceIsPlaying: Bool {
-        if source.file != nil { return false }   // Prism plays it itself, so there's nothing to hear
+        if source.file != nil { return false }   // Unsung plays it itself, so there's nothing to hear
         if nowPlaying.supportsTransport, nowPlaying.track != nil { return nowPlaying.isPlaying }
         // Browsers and the rest don't say, but Core Audio knows which apps have their output running.
         let processes = source.target == .system
@@ -516,7 +518,7 @@ final class PrismModel {
 
     /// The IDs of the windows that are open, minimized ones included. The menu bar panel isn't one.
     var openWindows: Set<String> = []
-    /// Any window that opens at launch is open by now. Launched in the background, Prism may open none.
+    /// Any window that opens at launch is open by now. Launched in the background, Unsung may open none.
     var hasLaunched = false
 }
 

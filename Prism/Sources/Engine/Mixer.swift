@@ -21,7 +21,7 @@ struct Stem: Identifiable, Equatable {
     ]
 }
 
-/// A mix to listen to, or to save songs as: one of Prism's own, or one the user made with the faders.
+/// A mix to listen to, or to save songs as: one of Unsung's own, or one the user made with the faders.
 nonisolated struct Preset: Identifiable, Hashable, Codable, Sendable {
     struct Fader: Hashable, Codable, Sendable {
         var level = 1.0
@@ -30,7 +30,7 @@ nonisolated struct Preset: Identifiable, Hashable, Codable, Sendable {
     }
 
     let id: String
-    /// In English for Prism's own, because it also names the saved files: those mustn't change with the language.
+    /// In English for Unsung's own, because it also names the saved files: those mustn't change with the language.
     let title: String
     let symbol: String
     /// By stem; one that isn't here is at unity.

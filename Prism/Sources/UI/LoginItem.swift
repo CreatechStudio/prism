@@ -1,7 +1,7 @@
 import Observation
 import ServiceManagement
 
-/// Whether Prism opens at login. macOS keeps this, not Prism, and takes about 25 ms to answer. So it's asked now and
+/// Whether Unsung opens at login. macOS keeps this, not Unsung, and takes about 25 ms to answer. So it's asked now and
 /// then, never while drawing: the menu is rebuilt on every step of a fader drag.
 @Observable
 final class LoginItem {

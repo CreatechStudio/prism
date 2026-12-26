@@ -11,7 +11,7 @@ extension NowPlaying: ScriptRunner {}
 /// Keeps Music out of screen sharing by turning its own volume almost all the way down.
 ///
 /// Muting the tapped app only silences the speakers: anything else that records the Mac still gets the
-/// original, on top of Prism's mix, and macOS has no way to stop that. What it records is the sound after
+/// original, on top of Unsung's mix, and macOS has no way to stop that. What it records is the sound after
 /// Music's own volume, though, so Music plays about 40 dB down and the engine turns it back up. The samples
 /// are floating point, so nothing is lost on the way.
 final class MusicVolume {
@@ -61,7 +61,7 @@ final class MusicVolume {
 
     private func found(_ volume: Int) {
         guard isLowering else { return }
-        if volume != Self.low || kept == nil { kept = volume }   // before turning it down, in case Prism crashes
+        if volume != Self.low || kept == nil { kept = volume }   // before turning it down, in case Unsung crashes
         guard volume != Self.low else { return apply() }
         player.run("if application \"Music\" is running then tell application \"Music\" to set sound volume to \(Self.low)") { _ in
             Task { @MainActor in self.apply() }

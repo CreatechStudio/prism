@@ -1,6 +1,6 @@
 import Foundation
 
-/// `Prism --perf-report [log.jsonl]`: summarises a live session's performance log (the newest one
+/// `Unsung --perf-report [log.jsonl]`: summarises a live session's performance log (the newest one
 /// in `~/Library/Logs/Prism` by default).
 enum PerfReport {
     static func run(_ arguments: [String]) -> Int32 {
@@ -12,7 +12,7 @@ enum PerfReport {
         }
         do {
             let log = try PerfAnalysis.load(url)
-            print("Prism performance — \(url.lastPathComponent)")
+            print("Unsung performance — \(url.lastPathComponent)")
             if let machine = log.session["machine"], let mode = log.session["mode"], let plan = log.session["plan"] {
                 print("\(machine), \(mode) (\(plan)), output \(log.session["device"] ?? "?") at \(log.session["rate"] ?? "?") Hz")
             }
@@ -32,7 +32,7 @@ enum PerfReport {
             }
             print(String(format: "Headroom     closest %.2f s, late chunks %d, underruns %d, catch-ups %d",
                          analysis.minHeadroom, analysis.lateChunks, analysis.underruns, analysis.catchUpChunks))
-            print(String(format: "GPU          Prism %.0f%%, everything else %@", analysis.prismGPU * 100,
+            print(String(format: "GPU          Unsung %.0f%%, everything else %@", analysis.prismGPU * 100,
                          analysis.otherGPU.map { String(format: "%.0f%%", $0 * 100) } ?? "unknown"))
             if let slowdown = analysis.contentionSlowdown {
                 print(String(format: "             chunks %.1f× slower while other apps load the GPU", slowdown))

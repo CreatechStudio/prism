@@ -13,7 +13,7 @@ struct PrismApp: App {
 
     var body: some Scene {
         // A real window first: the menu bar icon is a shortcut, never the only way in.
-        Window("Prism", id: "main") {
+        Window("Unsung", id: "main") {
             MainWindow(model: model)
                 .onAppear { model.openWindows.insert("main") }
                 .onDisappear { model.openWindows.remove("main") }
@@ -40,9 +40,9 @@ struct PrismApp: App {
         MenuBarExtra(isInserted: $showsMenuBarIcon) {
             PrismPanel(model: model)
         } label: {
-            // The app icon in line: light goes into the prism, and the three rays come out while it's splitting.
-            Image(model.status == .live ? "MenuPrismLive" : "MenuPrism")
-                .accessibilityLabel("Prism")
+            // The app icon's bars: hollow until it's splitting, then solid.
+            Image(model.status == .live ? "MenuIconLive" : "MenuIcon")
+                .accessibilityLabel("Unsung")
         }
         .menuBarExtraStyle(.window)
         .onChange(of: showsDockIcon) { NSApp.setActivationPolicy(showsDockIcon ? .regular : .accessory) }
@@ -74,6 +74,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.model.finishSaving()
     }
 
-    /// Closing the window keeps the music flowing; Prism quits only when asked.
+    /// Closing the window keeps the music flowing; Unsung quits only when asked.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

@@ -1,6 +1,8 @@
-# Prism
+# Unsung
 
-A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that taps another app's audio, splits it into six stems on the GPU a few seconds behind real time, and plays its own mix. This is CreatechStudio's fork of mattfalconer/prism: `origin` is ours, `upstream` is the original. Never push to `upstream`.
+A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that taps another app's audio, splits it into six stems on the GPU a few seconds behind real time, and plays its own mix. It began as CreatechStudio's fork of mattfalconer/prism: `origin` is ours, `upstream` is the original. Never push to `upstream`.
+
+It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), the model and log folders, the signing certificate, the Sparkle key and the code's own names (`PrismModel`, the `Prism/` folder and scheme) keep the old name: installed copies depend on the first ones, and nobody sees the rest. The GitHub repository moved from `CreatechStudio/prism` to `CreatechStudio/unsung`. Copies up to 1.1.10 still look for updates at the old address, which GitHub redirects, so never make a new repository called `prism` there: that would cut them off.
 
 ## Where things are
 
@@ -39,15 +41,17 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 - Types are `MainActor` by default (`SWIFT_DEFAULT_ACTOR_ISOLATION`), so anything used off the main actor is marked `nonisolated`.
 - Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `Mixer.gains(for:)` (listening) must agree.
 - Original plays the dry mix (`bypass`), not the sum of the stems.
-- Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode` and `hidesOriginal` (on by default) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Prism asks at every launch.
+- Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode` and `hidesOriginal` (on by default) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Unsung asks at every launch.
 - The bundle ID was `com.mattfalconer.Prism` up to 1.1.9. `Main.importOldSettings` copies the settings from there on the first launch; macOS asks for the permissions again.
 - Song changes arrive seconds before their audio leaves the model. `SongRecorder` lines them up by input frame, and keeps a song only if it was heard from the start.
-- Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.checkPosition()`, every 2 s while Prism is on). Missing one makes the song's natural end look like a skip, which drops its last seconds.
-- Apple's lyrics come from Music's own cache (`~/Library/Caches/com.apple.Music/Cache.db`), which isn't documented and may change with any macOS update. Then Prism falls back to LRCLIB.
+- Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.checkPosition()`, every 2 s while Unsung is on). Missing one makes the song's natural end look like a skip, which drops its last seconds.
+- Apple's lyrics come from Music's own cache (`~/Library/Caches/com.apple.Music/Cache.db`), which isn't documented and may change with any macOS update. Then Unsung falls back to LRCLIB.
 - Apple times lyrics to the stereo mix. The Dolby Atmos one can run later, by the `lyricOffset` in the lyrics file. Music doesn't say which is playing, but Atmos always streams at 768 kbps.
 - Only Spotify and Music say what's playing (`supportsTransport`). For other apps, each stretch of sound is one recording.
 - A tap's mute only reaches the speakers. Every other tap, and ScreenCaptureKit, still gets the original, whatever the mute behaviour or output device (measured on macOS 27.4). What they get is after the app's own volume, which is why `MusicVolume` turns Music down to 2 and `LiveEngine.turnedUp` makes up for it. Music's gain is exactly (volume − 1) / 99; Spotify's hasn't been measured.
 - An app's sound may come from a helper with an unrelated bundle ID (WebKit's GPU process, say). `ProcessTap.processes` also matches by responsible process, through a private API looked up with `dlsym`.
+- Responsive and Balanced plans remember (`StreamingPlan.settling`): the time attention's keys and values from earlier chunks are kept, in 8 bits, and only new frames are computed. Studio, files and Save Now start from scratch every chunk. Keep a remembering plan's chunks the same size, or MLX can't reuse its buffers.
+- `--bench` compares with an offline separation. A stem that's nearly silent in the song gets a terrible SDR from errors nobody can hear, so look at `instr` and the stems that are really there.
 - After an MLX failure there's no result to read, and trying crashes: `ChunkSeparator` checks for an error first and gives back silence.
 - `rebuild()` replaces the engine and cuts off the song being saved, so avoid needless ones.
 
@@ -70,13 +74,13 @@ English and Chinese (`zh-Hans`, `zh-Hant`), following the system. There's no set
 
 `Prism.xcodeproj` is generated and not in git: run `xcodegen generate` in `Prism/` after adding or removing files.
 
-Build test copies under another bundle ID. The installed Prism is probably running; a second copy with the same ID quits at once, and would share its settings.
+Build test copies under another bundle ID. The installed Unsung is probably running; a second copy with the same ID quits at once, and would share its settings.
 
 ```sh
 cd Prism && xcodegen generate
 xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Debug -derivedDataPath ../.build/Dev \
   PRODUCT_BUNDLE_IDENTIFIER=com.createchstudio.prismdev build -quiet
-open -g -n ../.build/Dev/Build/Products/Debug/Prism.app --args --on
+open -g -n ../.build/Dev/Build/Products/Debug/Unsung.app --args --on
 ```
 
 - Afterwards: quit it, `defaults delete com.createchstudio.prismdev`, and delete `.build/Dev`.
@@ -89,11 +93,11 @@ open -g -n ../.build/Dev/Build/Products/Debug/Prism.app --args --on
 ## Releasing
 
 1. In `Prism/project.yml`, raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` (the build number must be new). Commit as `Version 1.1.4 (6)`.
-2. `scripts/release.sh` builds, signs and packages into `dist/`, then **quits the running Prism and replaces `/Applications/Prism.app`**.
+2. `scripts/release.sh` builds, signs and packages into `dist/`, then **quits the running app and replaces `/Applications/Unsung.app`, removing an old `Prism.app`**.
 3. Write the notes: plain paragraphs and `- ` bullets only, because `appcast.py` understands nothing else. Copy the shape of the last release's, including its closing paragraph about macOS 26 and Open Anyway. Keep the file outside the repository.
 4. `scripts/publish.sh notes.md` pushes `main`, makes the GitHub release, then adds it to `docs/appcast.xml` and pushes that. It needs a clean tree.
 
-- `gh` is a 1Password alias on the release Mac. Scripts don't inherit aliases, so `publish.sh` loads `~/.config/op/plugins.sh`; do the same in any new script that uses `gh`, and always pass `-R CreatechStudio/prism`.
+- `gh` is a 1Password alias on the release Mac. Scripts don't inherit aliases, so `publish.sh` loads `~/.config/op/plugins.sh`; do the same in any new script that uses `gh`, and always pass `-R CreatechStudio/unsung`.
 - If publishing stops halfway, don't start again from the top. See what exists (`gh release view`, the feed) and run only the steps that are left.
 - Signing uses the "Prism Self-Signed" certificate and the Sparkle key (account `prism`), both in the login Keychain. The app isn't notarized.
 

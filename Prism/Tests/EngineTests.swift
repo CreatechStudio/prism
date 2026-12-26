@@ -163,7 +163,7 @@ import Testing
         #expect(Ruler.index(of: new[10_000]) == 10_000)
     }
 
-    /// Headphones and speakers run at different rates, and Prism builds a new engine for each.
+    /// Headphones and speakers run at different rates, and Unsung builds a new engine for each.
     @Test(arguments: [16_000, 44_100, 48_000, 96_000])
     func soundsTheSameOnAnyDevice(rate: Double) async throws {
         let device = TestDevice(sampleRate: rate), engine = LiveEngine(tap: device, separator: .echo, plan: .quick)

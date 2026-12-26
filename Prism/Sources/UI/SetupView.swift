@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// First run: the panel becomes a setup page while Prism fetches what it needs to split music,
-/// with real progress, an honest time estimate, and the prism's rays filling in as it goes.
+/// First run: the panel becomes a setup page while Unsung fetches what it needs to split music,
+/// with real progress, an honest time estimate, and the icon's bars filling in as it goes.
 struct SetupView: View {
     let model: PrismModel
 
@@ -82,7 +82,7 @@ struct SetupView: View {
     private var message: String {
         if case .failed(let error) = model.status { return error }
         let size = ByteCountFormatter.string(fromByteCount: ModelLocation.downloadBytes, countStyle: .file)
-        return String(localized: "Prism needs a one-time \(size) download to split music on your Mac.")
+        return String(localized: "Unsung needs a one-time \(size) download to split music on your Mac.")
     }
 
     private var amount: String {
@@ -106,7 +106,7 @@ struct SetupView: View {
     }
 }
 
-/// Prism's violet whether or not the window is active (system bars go grey in an inactive window).
+/// Unsung's accent whether or not the window is active (system bars go grey in an inactive window).
 /// With no fraction, the bar fills and holds while the next step runs.
 private struct SetupBar: View {
     var fraction: Double?
@@ -129,12 +129,11 @@ private struct SetupBar: View {
     }
 }
 
-/// The app icon building up as Prism gets ready, from the same renders the launch film ends on:
-/// the beam lights as the download starts, then each ray as another third arrives.
+/// The app icon building up as Unsung gets ready: the band's bars fill in as the download arrives, the voice last.
 private struct SetupIcon: View {
     var progress: Double
 
-    private static let layers = ["SetupBeam", "SetupRay1", "SetupRay2", "SetupRay3"]
+    private static let layers = ["SetupIcon1", "SetupIcon2", "SetupIcon3", "SetupIcon4"]
     private static let starts = [0.0, 0.08, 0.40, 0.72]
 
     private func opacity(_ i: Int) -> Double {
@@ -143,7 +142,7 @@ private struct SetupIcon: View {
 
     var body: some View {
         ZStack {
-            Image("SetupPrism").resizable()
+            Image("SetupIcon0").resizable()
             // Each render holds everything before it, so stacking them builds the icon without seams.
             ForEach(Self.layers.indices, id: \.self) { i in
                 Image(Self.layers[i]).resizable().opacity(opacity(i))

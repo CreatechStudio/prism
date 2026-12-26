@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Opens a new GitHub issue with the details that matter for Prism filled in. Nothing is sent until the
+/// Opens a new GitHub issue with the details that matter for Unsung filled in. Nothing is sent until the
 /// person submits the issue themselves.
 enum ReportProblem {
     static func open() {
@@ -17,9 +17,9 @@ enum ReportProblem {
 
 
         ---
-        Prism \(version) · macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion) · \(sysctl("machdep.cpu.brand_string")), \(memory) GB · \(sysctl("hw.model"))
+        Unsung \(version) · macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion) · \(sysctl("machdep.cpu.brand_string")), \(memory) GB · \(sysctl("hw.model"))
         """
-        var components = URLComponents(string: "https://github.com/CreatechStudio/prism/issues/new")!
+        var components = URLComponents(string: "https://github.com/CreatechStudio/unsung/issues/new")!
         components.queryItems = [URLQueryItem(name: "body", value: body)]
         if let url = components.url { NSWorkspace.shared.open(url) }
     }

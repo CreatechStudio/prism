@@ -6,7 +6,7 @@ import StemSeparation
 ///
 /// Every chunk the engine runs is timed stage by stage; every half second the recorder adds what
 /// the rest of the Mac is doing (GPU busy-ness, thermal state, CPU). Everything goes to a JSON-lines
-/// file in `~/Library/Logs/Prism` for `Prism --perf-report`, and the recent past stays in memory
+/// file in `~/Library/Logs/Prism` for `Unsung --perf-report`, and the recent past stays in memory
 /// for the Performance window.
 @Observable
 final class PerfRecorder {
@@ -14,12 +14,12 @@ final class PerfRecorder {
         var time: Date
         /// Whole-GPU utilisation from the driver, 0…1.
         var gpuDevice: Double?
-        /// The share of the last interval Prism's chunks spent on the GPU, 0…1.
+        /// The share of the last interval Unsung's chunks spent on the GPU, 0…1.
         var gpuPrism: Double
         var thermal: String
         var lowPower: Bool
         var load: Double
-        /// Prism's CPU use, in cores.
+        /// Unsung's CPU use, in cores.
         var cpu: Double
         var callbackPeak: Double
         var callbackPeakCPU: Double?
@@ -27,7 +27,7 @@ final class PerfRecorder {
         /// Running totals: callbacks slower than their buffer, and Core Audio overloads (audible glitches).
         var lateCallbacks: Int?
         var overloads: Int?
-        /// Every few seconds: GPU share by app (excluding Prism), from the driver's per-client accounting.
+        /// Every few seconds: GPU share by app (excluding Unsung), from the driver's per-client accounting.
         var gpuApps: [String: Double]?
         var latency: Double
         var underruns: Int
@@ -167,7 +167,7 @@ final class PerfRecorder {
             let elapsed = now.timeIntervalSince(lastGPUTimesAt)
             if elapsed < 30 {
                 var shares: [String: Double] = [:]
-                for (app, time) in times where app != "Prism" {
+                for (app, time) in times where app != "Unsung" {
                     let share = Double(time &- (lastGPUTimes[app] ?? time)) / 1e9 / elapsed
                     if share > 0.01 { shares[app] = min(share, 1) }
                 }

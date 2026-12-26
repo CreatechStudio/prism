@@ -129,6 +129,52 @@ public final class ChunkSeparator: @unchecked Sendable {
         return values
     }
 
+    /// Whether the model can carry a stream on from one chunk to the next (`stream`).
+    var canRemember: Bool { model is BSRoformer }
+    func makeMemory() -> StreamMemory? { (model as? BSRoformer)?.makeMemory() }
+
+    /// The next frames of a stream (see `BSRoformer.stream`): the stems' finished samples back to back, like
+    /// `separate`. Nil if MLX failed; then `memory` is no longer any use.
+    func stream(_ planar: [Float], settling: Int, lookahead: Int, limit: Int, memory: StreamMemory) -> [Float]? {
+        guard let model = model as? BSRoformer else { return nil }
+        busy.lock()
+        defer { busy.unlock() }
+        let clock = ContinuousClock()
+        let started = clock.now
+        // No scaling down here: the model's first layer evens out the level, and a gain that changed from
+        // chunk to chunk would only get in the way.
+        let audio = MLXArray(planar, [2, planar.count / 2])
+        let prepared = clock.now
+        var evaluated = prepared
+        do {
+            let values = try withError { error in
+                let output = model.stream(audio, settling: settling, lookahead: lookahead, limit: limit, memory: memory)
+                eval([output] + memory.arrays)
+                try error.check()   // there's nothing to read after a failure, and trying crashes
+                evaluated = clock.now
+                return output.asArray(Float.self)
+            }
+            let finished = clock.now
+            timing.withLock {
+                // The graph is built and run block by block; building it is only about 2 ms.
+                $0 = Timing(prepare: (prepared - started).seconds, graph: 0,
+                            gpu: (evaluated - prepared).seconds, readback: (finished - evaluated).seconds)
+            }
+            return values
+        } catch {
+            failureCount.add(1, ordering: .relaxed)
+            return nil
+        }
+    }
+
+    /// Runs one step of `plan` on near-silence, which compiles the kernels it needs.
+    public func warmUp(_ plan: StreamingPlan) {
+        let streaming = StreamingSeparator(separator: self, plan: plan)
+        let silence = [Float](repeating: 1e-4, count: plan.latency)
+        streaming.append(left: silence, right: silence)
+        _ = streaming.process()
+    }
+
     /// Frees MLX's buffer cache (call when separation pauses for a while).
     public func releaseCache() { Memory.clearCache() }
 }
@@ -139,11 +185,19 @@ public final class ChunkSeparator: @unchecked Sendable {
 /// emits, so the model hears what comes next before committing to a stem. Consecutive emissions
 /// overlap by `crossfade` samples, which are blended so chunk seams don't click. From a sample
 /// arriving to its stems being ready takes `latency` samples plus the time the model takes.
+///
+/// A plan with `settling` gives the model only the last `settling` samples, the new ones and the lookahead:
+/// what it made of the `context` before them is remembered from earlier chunks. That's several times less
+/// work, so the steps can be short. The longer it settles, the more of what followed was known when it was
+/// remembered, and the closer the result is to starting from scratch every time. Its chunks join up by
+/// themselves, without a crossfade.
 public struct StreamingPlan: Sendable, Hashable, CustomStringConvertible {
     public var context: Int
     public var step: Int
     public var lookahead: Int
     public var crossfade: Int
+    /// Nil to remember nothing.
+    public var settling: Int?
 
     public init(context: Int, step: Int, lookahead: Int, crossfade: Int = 2_048) {
         precondition(step > 0 && lookahead >= 0 && crossfade >= 0 && context >= step + lookahead + crossfade)
@@ -160,11 +214,18 @@ public struct StreamingPlan: Sendable, Hashable, CustomStringConvertible {
                              crossfade: Int(crossfade * rate))
     }
 
+    /// A plan that remembers, in seconds at 44.1 kHz.
+    public static func remembering(_ context: Double, step: Double, lookahead: Double, settling: Double) -> StreamingPlan {
+        var plan = seconds(context: context, step: step, lookahead: lookahead, crossfade: 0)
+        plan.settling = Int(settling * StreamingSeparator.sampleRate)
+        return plan
+    }
+
     public var latency: Int { step + crossfade + lookahead }
 
     public var description: String {
         let s = { (n: Int) in String(format: "%.2f", Double(n) / StreamingSeparator.sampleRate) }
-        return "context \(s(context)) step \(s(step)) lookahead \(s(lookahead)) xfade \(s(crossfade))"
+        return "context \(s(context)) step \(s(step)) lookahead \(s(lookahead)) " + (settling.map { "settling \(s($0))" } ?? "xfade \(s(crossfade))")
     }
 }
 
@@ -186,6 +247,8 @@ public final class StreamingSeparator: @unchecked Sendable {
     /// The previous chunk's estimate of the next `crossfade` samples, per output channel.
     private var tail: [[Float]] = []
     private let fadeIn: [Float]
+    /// What the model remembers of the stream (plans that remember only).
+    private var memory: StreamMemory?
 
     public init(separator: ChunkSeparator, plan: StreamingPlan) {
         self.separator = separator
@@ -222,6 +285,7 @@ public final class StreamingSeparator: @unchecked Sendable {
         received = 0
         emitted = 0
         tail = []
+        memory = nil
     }
 
     /// Longest stretch one chunk may emit when catching up: whatever leaves the model two seconds
@@ -235,6 +299,7 @@ public final class StreamingSeparator: @unchecked Sendable {
     /// behind, so a slow GPU costs latency rather than dropouts. Call only when `canProcess`.
     public func process() -> [[Float]] {
         precondition(canProcess)
+        if let settling = plan.settling, separator.canRemember { return processRemembering(settling: settling) }
         let step = min(max(plan.step, received - emitted - plan.lookahead - plan.crossfade), maximumStep)
         let fade = plan.crossfade
         let end = emitted + step + fade + plan.lookahead
@@ -281,16 +346,55 @@ public final class StreamingSeparator: @unchecked Sendable {
         output[channels - 1] = Array(historyRight[mixStart ..< mixStart + step])
         tail = nextTail
         emitted += step
+        dropHistory(before: emitted + plan.latency - plan.context)
+        return output
+    }
 
-        // Drop history the next chunk won't need.
-        let keepFrom = max(origin, emitted + plan.latency - plan.context)
+    /// `process` for a plan that remembers.
+    private func processRemembering(settling: Int) -> [[Float]] {
+        let config = separator.config
+        let hop = config.hop, overlap = config.nFFT - hop
+        // Every sample is covered by nFFT / hop windows, so the first ones begin before the stream does.
+        let start = emitted == 0 ? -overlap : emitted
+        let lookahead = max(0, plan.lookahead / hop - overlap / hop)
+        // A step at a time, always the same size, because MLX can only reuse its buffers for the same shapes.
+        // If the model has fallen behind, as many steps as there are, up to three seconds.
+        let ready = (received - start - overlap) / hop - lookahead
+        let step = max(1, plan.step / hop)
+        let finished = step * max(1, min(ready / step, Int(3 * Self.sampleRate) / hop / step))
+        let settling = settling / hop, first = start - settling * hop
+        let count = (settling + finished + lookahead) * hop + overlap
+
+        var planar = [Float](repeating: 0, count: 2 * count)
+        let silence = max(0, -first), from = max(0, first) - origin
+        planar.replaceSubrange(silence ..< count, with: historyLeft[from ..< from + count - silence])
+        planar.replaceSubrange(count + silence ..< 2 * count, with: historyRight[from ..< from + count - silence])
+
+        let memory = self.memory ?? separator.makeMemory()!
+        let stems = separator.stream(planar, settling: settling, lookahead: lookahead, limit: plan.context / hop, memory: memory)
+        self.memory = stems == nil ? nil : memory
+
+        let length = finished * hop, early = emitted - start, emitting = length - early
+        var output = (0 ..< outputChannels - 2).map { c in
+            stems.map { Array($0[c * length + early ..< (c + 1) * length]) } ?? [Float](repeating: 0, count: emitting)
+        }
+        let mix = emitted - origin
+        output.append(Array(historyLeft[mix ..< mix + emitting]))
+        output.append(Array(historyRight[mix ..< mix + emitting]))
+        emitted += emitting
+        dropHistory(before: emitted - settling * hop)
+        return output
+    }
+
+    /// Drops input the next chunk won't need.
+    private func dropHistory(before sample: Int) {
+        let keepFrom = max(origin, sample)
         let drop = keepFrom - origin
         if drop > 44_100 {
             historyLeft.removeFirst(drop)
             historyRight.removeFirst(drop)
             origin = keepFrom
         }
-        return output
     }
 }
 

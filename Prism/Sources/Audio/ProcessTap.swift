@@ -6,7 +6,7 @@ import Foundation
 enum TapTarget: Hashable, Sendable {
     /// Every process whose bundle ID starts with one of these, or that works for one of them (an app and its helpers).
     case apps([String])
-    /// Everything the Mac plays except Prism itself.
+    /// Everything the Mac plays except Unsung itself.
     case system
     /// Specific processes (testing).
     case pids([pid_t])
@@ -64,7 +64,7 @@ nonisolated final class ProcessTap: @unchecked Sendable {
             let own = AudioObjects.processes.filter { AudioObjects.pid(ofProcess: $0) == getpid() }
             description = CATapDescription(excludingProcesses: own, deviceUID: outputUID, stream: 0)
         }
-        description.name = "Prism"
+        description.name = "Unsung"
         description.uuid = UUID()
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
@@ -78,7 +78,7 @@ nonisolated final class ProcessTap: @unchecked Sendable {
         tapIsInterleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
 
         let aggregate: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Prism",
+            kAudioAggregateDeviceNameKey: "Unsung",
             kAudioAggregateDeviceUIDKey: "com.createchstudio.prism.\(UUID().uuidString)",
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,

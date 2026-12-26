@@ -22,7 +22,7 @@ private final class PretendMusic: ScriptRunner {
     }
 }
 
-/// Prism turns Music almost off while it plays. If it crashes then, the next launch has to put Music right.
+/// Unsung turns Music almost off while it plays. If it crashes then, the next launch has to put Music right.
 struct RecoveryTests {
     private let music = PretendMusic()
     private let suite = "PrismTests-\(UUID().uuidString)"

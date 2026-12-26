@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds Prism and packages it as a DMG and a zip in dist/, with the zip signed for Sparkle. No Apple Developer
+# Builds Unsung and packages it as a DMG and a zip in dist/, with the zip signed for Sparkle. No Apple Developer
 # account needed; scripts/publish.sh ships it.
 #
 # Uses two things from the login Keychain. Back both up: without them, installed copies can't be updated smoothly.
@@ -19,11 +19,11 @@ rm -rf "$BUILD" && mkdir -p "$BUILD" "$DIST"
 echo "▸ Generating project"
 xcodegen generate >/dev/null
 
-echo "▸ Building Prism $VERSION"
+echo "▸ Building Unsung $VERSION"
 xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Release \
   -derivedDataPath ../.build/Release build -quiet
-APP="$BUILD/Prism.app"
-ditto ../.build/Release/Build/Products/Release/Prism.app "$APP"
+APP="$BUILD/Unsung.app"
+ditto ../.build/Release/Build/Products/Release/Unsung.app "$APP"
 
 echo "▸ Signing"
 # Inside out, as Sparkle's documentation asks (never --deep).
@@ -38,25 +38,27 @@ sign --entitlements Resources/Prism.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
 
 echo "▸ Packaging"
-rm -f "$DIST/Prism-$VERSION.zip" "$DIST/Prism-$VERSION.dmg"
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/Prism-$VERSION.zip"
+rm -f "$DIST/Unsung-$VERSION.zip" "$DIST/Unsung-$VERSION.dmg"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/Unsung-$VERSION.zip"
 STAGE=$(mktemp -d)
 cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
 # hdiutil now and then fails for no lasting reason ("Resource busy"), so it gets a few tries.
 for try in 1 2 3; do
-  hdiutil create -volname "Prism" -srcfolder "$STAGE" -ov -format UDZO -fs APFS "$DIST/Prism-$VERSION.dmg" >/dev/null && break
+  hdiutil create -volname "Unsung" -srcfolder "$STAGE" -ov -format UDZO -fs APFS "$DIST/Unsung-$VERSION.dmg" >/dev/null && break
   [[ $try == 3 ]] && { echo "Couldn't make the DMG." >&2; exit 1; }
   sleep 3
 done
 rm -rf "$STAGE"
-"../.build/Release/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" --account prism "$DIST/Prism-$VERSION.zip" > "$DIST/Prism-$VERSION.sig"
-echo "✓ dist/Prism-$VERSION.dmg and .zip (self-signed, not notarized; zip signed for updates)"
+"../.build/Release/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" --account prism "$DIST/Unsung-$VERSION.zip" > "$DIST/Unsung-$VERSION.sig"
+echo "✓ dist/Unsung-$VERSION.dmg and .zip (self-signed, not notarized; zip signed for updates)"
 
 echo "▸ Installing to /Applications"
-# Asked to quit, Prism puts Music's volume back; killed, it can't. The second ID is the one it had up to 1.1.9.
+# Asked to quit, Unsung puts Music's volume back; killed, it can't. The second ID is the one it had up to 1.1.9.
+# It was called Prism up to 1.1.10, and two copies with one ID confuse macOS, so that one goes too.
 osascript -e 'quit app id "com.createchstudio.prism"' >/dev/null 2>&1 || true
 osascript -e 'quit app id "com.mattfalconer.Prism"' >/dev/null 2>&1 || true
+pkill -x Unsung 2>/dev/null || true
 pkill -x Prism 2>/dev/null || true
-rm -rf /Applications/Prism.app
-ditto "$APP" /Applications/Prism.app
-echo "✓ Installed /Applications/Prism.app ($VERSION)"
+rm -rf /Applications/Unsung.app /Applications/Prism.app
+ditto "$APP" /Applications/Unsung.app
+echo "✓ Installed /Applications/Unsung.app ($VERSION)"

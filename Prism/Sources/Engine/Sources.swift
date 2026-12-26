@@ -1,14 +1,14 @@
 import AppKit
 import CoreAudio
 
-/// Something Prism can listen to.
+/// Something Unsung can listen to.
 struct AudioSource: Identifiable, Hashable {
     let id: String
     let name: String
     let target: TapTarget
     /// The app whose icon and notifications represent this source.
     let bundleID: String?
-    /// Set for a local audio file, which Prism plays itself instead of tapping an app.
+    /// Set for a local audio file, which Unsung plays itself instead of tapping an app.
     var file: URL?
 
     static let spotify = AudioSource(id: NowPlaying.spotify, name: "Spotify", target: .apps([NowPlaying.spotify]),

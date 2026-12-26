@@ -3,14 +3,14 @@ import CryptoKit
 import Foundation
 import StemSeparation
 
-/// The converted BS-Roformer weights. On first run Prism downloads the public checkpoint (700 MB),
+/// The converted BS-Roformer weights. On first run Unsung downloads the public checkpoint (700 MB),
 /// checks it and converts it for MLX, then keeps it here.
 nonisolated enum ModelLocation {
     /// `PRISM_MODEL_DIR` points a copy of the app at another folder (to test a first-run download).
     static let folder = ProcessInfo.processInfo.environment["PRISM_MODEL_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         ?? URL.applicationSupportDirectory.appendingPathComponent("Prism/Models", isDirectory: true)
     static let sw = folder.appendingPathComponent("BS-Roformer-SW.safetensors")
-    /// python-audio-separator's public release of the six-stem BS-Roformer SW checkpoint. The only place Prism
+    /// python-audio-separator's public release of the six-stem BS-Roformer SW checkpoint. The only place Unsung
     /// downloads it from, and whatever arrives must still match `digest`.
     static let source = URL(string: "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/BS-Roformer-SW.ckpt")!
     static let digest = "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"
@@ -39,7 +39,7 @@ nonisolated enum ModelLocation {
             case .corrupt: String(localized: "The downloaded file was damaged.")
             case .server(let status): String(localized: "The download server answered \(status). Try again in a minute.")
             case .space(let needed):
-                String(localized: "Prism needs \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) of free space to set up. Free up some space, then try again.")
+                String(localized: "Unsung needs \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) of free space to set up. Free up some space, then try again.")
             }
         }
     }
@@ -94,7 +94,7 @@ nonisolated enum ModelLocation {
         try Task.checkCancellation()
         try await Task.detached(priority: .userInitiated) {
             report(.preparing)
-            if isInstalled { return }   // another copy of Prism finished first
+            if isInstalled { return }   // another copy of Unsung finished first
             // Writes beside `sw` and moves the finished file into place, so `sw` is never half-written.
             _ = try StemSplitter.convertCheckpoint(checkpoint, to: sw, config: .sw, widen: true)
         }.value
