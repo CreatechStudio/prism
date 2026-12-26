@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Prism 1.1.8</title>
+      <pubDate>Sat, 26 Dec 2026 05:43:12 GMT</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>1.1.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.8 shows lyrics in time with what you hear, and keeps Apple Music&#x27;s original out of screen sharing.</p><ul><li>Lyrics: with Spotify or Apple Music, click the speech bubble at the top of the panel for lyrics beside it in the window. They keep time with Prism, not with the player. Click a line to jump to it.</li><li>Apple Music&#x27;s lyrics are Apple&#x27;s own, timed to the word. If they don&#x27;t appear, open the lyrics in Music. For Spotify, or when Apple&#x27;s aren&#x27;t there, Prism looks them up on LRCLIB, a public collection, by the song&#x27;s title, artist, album and length.</li><li>Screen sharing: when you shared your screen with sound, the other side heard the original as well as Prism&#x27;s mix. With Apple Music, turn on Keep Music&#x27;s Original Out of Screen Sharing in the ⋯ menu before you share. Prism holds Music&#x27;s own volume almost at zero while it&#x27;s on, and puts it back afterwards. Other apps aren&#x27;t supported yet.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.8/Prism-1.1.8.zip" type="application/octet-stream" sparkle:edSignature="C5SNPI0PbPvYaE2vaLSVasHzWYJ8X1NJLrYEGNNyHvBtZnLQoPxkZgwWw9XsRL63wlcSuawVKCIA1R/9yv8fCA==" length="9330537"/>
+    </item>
+    <item>
       <title>Prism 1.1.7</title>
       <pubDate>Sat, 26 Dec 2026 03:18:53 GMT</pubDate>
       <sparkle:version>9</sparkle:version>
