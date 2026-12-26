@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Prism 1.1.9</title>
+      <pubDate>Sat, 26 Dec 2026 06:08:54 GMT</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>1.1.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Prism 1.1.9 lets songs in Apple Music play to their end after you&#x27;ve moved around in them.</p><ul><li>If you moved forward in a song in Apple Music, Prism could drop its last few seconds and go straight to the next one. It now keeps track of where Music is, and plays the ending in full. Skipping to another song still takes effect right away.</li><li>Moving around in a song in Apple Music now drops the sound from the old place within about two seconds, even with the lyrics closed.</li><li>Keep Music&#x27;s Original Out of Screen Sharing is now on unless you turn it off, and Prism remembers your choice. While Prism is on, it holds Music&#x27;s own volume almost at zero and makes up for it, so you hear no difference. To leave Music&#x27;s volume alone, turn it off in the ⋯ menu.</li><li>Faders move smoothly while you drag them.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/prism/releases/download/v1.1.9/Prism-1.1.9.zip" type="application/octet-stream" sparkle:edSignature="qyi3+gRCqtXcrHmtYUcq7PoygVHEka1rCUu1lOFgGZTMJ0c370NnyFK2AN2h3IV7NVFgeDi6fbDkm7JXVTNCDA==" length="9334468"/>
+    </item>
+    <item>
       <title>Prism 1.1.8</title>
       <pubDate>Sat, 26 Dec 2026 05:43:12 GMT</pubDate>
       <sparkle:version>10</sparkle:version>
