@@ -9,6 +9,13 @@ nonisolated final class AudioFileReader {
         var errorDescription: String? { "Prism couldn't open “\(name)”. It may be damaged, protected, or in a format macOS can't play." }
     }
 
+    /// The file opened, but gave out partway.
+    struct Interrupted: LocalizedError {
+        let name: String
+        let cause: any Error
+        var errorDescription: String? { "Prism couldn't read the rest of “\(name)”. The file may be damaged, or its disk may have been disconnected." }
+    }
+
     /// Seconds.
     let duration: Double
     private let file: AVAudioFile
@@ -48,7 +55,7 @@ nonisolated final class AudioFileReader {
             status.pointee = input.frameLength > 0 ? .haveData : .endOfStream
             return input.frameLength > 0 ? input : nil
         }
-        if let error = readError ?? error { throw error }
+        if let error = readError ?? error { throw Interrupted(name: file.url.lastPathComponent, cause: error) }
         return (0..<2).map { Array(UnsafeBufferPointer(start: output.floatChannelData![$0], count: Int(output.frameLength))) }
     }
 }
@@ -101,5 +108,20 @@ nonisolated final class FileStream {
         let count = min(output[0].count, received - emitted)
         emitted += output[0].count
         return count < output[0].count ? output.map { Array($0[0..<count]) } : output
+    }
+}
+
+extension NowPlaying.Track {
+    /// What a local file says about itself; its name if it doesn't say.
+    init(reading file: AudioSource, at url: URL) async {
+        let asset = AVURLAsset(url: url)
+        let metadata = (try? await asset.load(.commonMetadata)) ?? []
+        func text(_ id: AVMetadataIdentifier) async -> String? {
+            let item = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: id).first
+            return (try? await item?.load(.stringValue)).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        self.init(id: file.id, title: await text(.commonIdentifierTitle) ?? file.name,
+                  artist: await text(.commonIdentifierArtist) ?? "", album: "",
+                  duration: (try? await asset.load(.duration))?.seconds)
     }
 }

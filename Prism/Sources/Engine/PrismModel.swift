@@ -2,67 +2,8 @@ import AppKit
 import AVFoundation
 import CoreAudio
 import MLX
-import ServiceManagement
 import StemSeparation
 import SwiftUI
-
-/// One stem's channel strip.
-struct Stem: Identifiable, Equatable {
-    let id: String
-    let title: String
-    let symbol: String
-    let color: Color
-    /// Fader position, 0…1 (gain is its square, so 1 is unity).
-    var level: Double = 1
-    var muted = false
-    var soloed = false
-
-    static let catalogue: [Stem] = [
-        Stem(id: "vocals", title: "Vocals", symbol: "music.mic", color: Color(hex: 0xFF375F)),
-        Stem(id: "drums", title: "Drums", symbol: "metronome", color: Color(hex: 0xFFD60A)),
-        Stem(id: "bass", title: "Bass", symbol: "waveform.path", color: Color(hex: 0x5E5CE6)),
-        Stem(id: "guitar", title: "Guitar", symbol: "guitars", color: Color(hex: 0xFF9F0A)),
-        Stem(id: "piano", title: "Keys", symbol: "pianokeys", color: Color(hex: 0x66D4CF)),
-        Stem(id: "other", title: "Other", symbol: "sparkles", color: Color(hex: 0x30B0C7)),
-    ]
-}
-
-/// A mix to listen to, or to save songs as: one of Prism's own, or one the user made with the faders.
-nonisolated struct Preset: Identifiable, Hashable, Codable, Sendable {
-    struct Fader: Hashable, Codable, Sendable {
-        var level = 1.0
-        var muted = false
-        var soloed = false
-    }
-
-    let id: String
-    let title: String
-    let symbol: String
-    /// By stem; one that isn't here is at unity.
-    let faders: [String: Fader]
-
-    static let original = Preset(id: "original", title: "Original", symbol: "waveform", faders: [:])
-    static let instrumental = Preset(id: "instrumental", title: "Instrumental", symbol: "mic.slash",
-                                     faders: ["vocals": Fader(muted: true)])
-    /// A faint guide vocal (−16 dB).
-    static let karaoke = Preset(id: "karaoke", title: "Karaoke", symbol: "music.microphone", faders: ["vocals": Fader(level: 0.4)])
-    static let acappella = Preset(id: "acappella", title: "A Cappella", symbol: "person.wave.2",
-                                  faders: muting(["drums", "bass", "guitar", "piano", "other"]))
-    static let rhythm = Preset(id: "rhythm", title: "Rhythm", symbol: "metronome",
-                               faders: muting(["vocals", "guitar", "piano", "other"]))
-    static let builtIn = [original, instrumental, karaoke, acappella, rhythm]
-
-    private static func muting(_ stems: [String]) -> [String: Fader] {
-        Dictionary(uniqueKeysWithValues: stems.map { ($0, Fader(muted: true)) })
-    }
-
-    /// How loud a stem is in a saved copy, matching what `PrismModel.applyGains` sets for listening.
-    func gain(of stem: String) -> Float {
-        let fader = faders[stem] ?? Fader()
-        let audible = faders.values.contains(where: \.soloed) ? fader.soloed : !fader.muted
-        return audible ? Float(fader.level * fader.level) : 0
-    }
-}
 
 /// How far behind real time Prism plays, traded against how much the model hears before deciding.
 nonisolated enum LatencyMode: String, CaseIterable, Identifiable {
@@ -96,21 +37,10 @@ nonisolated enum LatencyMode: String, CaseIterable, Identifiable {
 
 @Observable
 final class PrismModel {
-    /// First run: where the stem model download has got to.
-    struct Install: Equatable {
-        enum Step: Equatable { case downloading, checking, preparing }
-        var step = Step.downloading
-        var received: Int64 = 0
-        var total = ModelLocation.downloadBytes
-        /// Smoothed estimate, once there's enough to go on.
-        var secondsLeft: Double?
-        var fraction: Double { total > 0 ? min(1, Double(received) / Double(total)) : 0 }
-    }
-
     enum Status: Equatable {
         case off
         /// First run only: fetching and preparing the stem model.
-        case installing(Install)
+        case installing(InstallProgress)
         case loading
         case waiting(String)
         case live
@@ -126,14 +56,6 @@ final class PrismModel {
             }
         }
     }
-    var stems = Stem.catalogue {
-        didSet {
-            // Any change to the mix leaves the untouched original.
-            if bypass, stems != Stem.catalogue { bypass = false }
-            applyGains()
-        }
-    }
-    var bypass = false { didSet { applyGains() } }
     private(set) var source = AudioSource.spotify
     private(set) var sources: [AudioSource] = []
     var mode: LatencyMode = LatencyMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .balanced {
@@ -148,6 +70,8 @@ final class PrismModel {
     private(set) var permissionProblem = false
     let nowPlaying = NowPlaying()
     let lyrics = Lyrics()
+    let mixer = Mixer()
+    let saver: SongSaver
     private let musicVolume: MusicVolume
     /// Keeps the original out of screen sharing, which would otherwise get it as well as Prism's mix. On
     /// unless the user turned it off.
@@ -161,7 +85,7 @@ final class PrismModel {
     var canHideOriginal: Bool { source.bundleID == NowPlaying.music }
     let perf = PerfRecorder()
 
-    private(set) var engine: LiveEngine?
+    private(set) var engine: LiveEngine? { didSet { if engine == nil { output.release() } } }
     private var separator: ChunkSeparator?
     private var tappedProcesses: [AudioObjectID] = []
     private var listeners: [AudioListener] = []
@@ -169,17 +93,19 @@ final class PrismModel {
     private var silentSince: Date?
     /// Set once the tap has delivered any sound, which proves Prism is allowed to record it.
     private var heardAudio = false
-    /// Rebuilds the tap if the output device's sample rate changes under it (AirPods switching to a call).
-    private var rateListener: AudioListener?
-    /// The output device and its rate when the engine was last built.
-    private var builtFor: (device: AudioObjectID, rate: Double) = (0, 0)
-    private var outputChange: Task<Void, Never>?
+    @ObservationIgnored private let output = OutputWatcher()
+    @ObservationIgnored private let installer = ModelInstaller()
 
     var isOn: Bool { status != .off }
     var isFailed: Bool { if case .failed = status { true } else { false } }
 
     init() {
         musicVolume = MusicVolume(player: nowPlaying)
+        saver = SongSaver(nowPlaying: nowPlaying, mixer: mixer)
+        saver.recorder = { [weak self] in self?.engine?.recorder }
+        mixer.onChange = { [weak self] in self?.applyGains() }
+        mixer.onPresetsChange = { [weak self] in self?.saver.updateRecorder() }
+        output.onChange = { [weak self] in self?.rebuild() }
         musicVolume.onGain = { [weak self] in self?.engine?.setInputGain($0) }
         if let saved = UserDefaults.standard.string(forKey: "source"),
            let match = AudioSource.available().first(where: { $0.id == saved }) ?? (saved == "system" ? .system : nil) {
@@ -190,99 +116,22 @@ final class PrismModel {
         nowPlaying.onSong = { [weak self] track, position in
             guard let self else { return }
             engine?.mark(Song(track), position: position)
-            if case .one(let song?) = saving, song.isSame(as: Song(track)), position < 2 { needsStartOver = false }
-            stopSavingIfMovedOn()
+            saver.songStarted(Song(track), at: position)
         }
         nowPlaying.refresh()
         refreshSources()
     }
 
-    // MARK: Presets
+    // MARK: Mix
 
-    var activePreset: Preset? {
-        if bypass { return .original }
-        // Every stem at unity is the song: the Original tile lights up by itself.
-        return presets.first { stems == configured($0) }
-    }
-
-    func apply(_ preset: Preset) {
-        withAnimation(.snappy(duration: 0.25)) {
-            if preset == .original {
-                stems = Stem.catalogue
-                bypass = true
-                return
-            }
-            bypass = false
-            stems = configured(preset)
-        }
-    }
-
-    private func configured(_ preset: Preset) -> [Stem] {
-        Stem.catalogue.map { stem in
-            var stem = stem
-            let fader = preset.faders[stem.id] ?? Preset.Fader()
-            stem.level = fader.level
-            stem.muted = fader.muted
-            stem.soloed = fader.soloed
-            return stem
-        }
-    }
-
-    /// Mixes the user saved, oldest first.
-    private(set) var customPresets = UserDefaults.standard.data(forKey: "customPresets")
-        .flatMap { try? JSONDecoder().decode([Preset].self, from: $0) } ?? [] {
-        didSet {
-            UserDefaults.standard.set(try? JSONEncoder().encode(customPresets), forKey: "customPresets")
-            engine?.recorder?.update(saveSettings)
-        }
-    }
-    var presets: [Preset] { Preset.builtIn + customPresets }
-
-    /// The preset already called `name`, ignoring case (as file names do).
-    func preset(named name: String) -> Preset? {
-        presets.first { $0.title.caseInsensitiveCompare(Self.presetName(name)) == .orderedSame }
-    }
-
-    /// Presets name saved files, so their names have to work there.
-    private static func presetName(_ name: String) -> String { Song.fileName(name, maxBytes: 45) }
-
-    /// Keeps the faders as they are now. A preset of the user's with the same name is replaced.
-    func savePreset(named name: String) {
-        let existing = preset(named: name)
-        if let existing, Preset.builtIn.contains(existing) { return }
-        let faders = stems.map { ($0.id, Preset.Fader(level: $0.level, muted: $0.muted, soloed: $0.soloed)) }
-        let preset = Preset(id: existing?.id ?? UUID().uuidString, title: Self.presetName(name), symbol: "slider.horizontal.3",
-                            faders: Dictionary(uniqueKeysWithValues: faders))
-        if let i = customPresets.firstIndex(where: { $0.id == preset.id }) { customPresets[i] = preset } else { customPresets.append(preset) }
+    private func applyGains() {
+        guard let engine else { return }
+        for (slot, gain) in mixer.gains(for: engine.stemNames).enumerated() { engine.targetGains[slot] = gain }
     }
 
     func deletePreset(_ preset: Preset) {
-        customPresets.removeAll { $0.id == preset.id }
-        saveVersions.remove(preset.id)
-    }
-
-    func toggleMute(_ id: String) {
-        guard let i = stems.firstIndex(where: { $0.id == id }) else { return }
-        bypass = false
-        stems[i].muted.toggle()
-    }
-
-    func toggleSolo(_ id: String) {
-        guard let i = stems.firstIndex(where: { $0.id == id }) else { return }
-        bypass = false
-        stems[i].soloed.toggle()
-    }
-
-    /// Gains in the engine's slot order.
-    private func applyGains() {
-        guard let engine else { return }
-        let soloing = stems.contains(where: \.soloed)
-        for (slot, name) in engine.stemNames.enumerated() {
-            guard let stem = stems.first(where: { $0.id == name }) else { continue }
-            let audible = !bypass && (soloing ? stem.soloed : !stem.muted)
-            engine.targetGains[slot] = audible ? Float(stem.level * stem.level) : 0
-        }
-        engine.targetGains[engine.stemNames.count] = bypass ? 1 : 0
+        mixer.deletePreset(preset)
+        saver.saveVersions.remove(preset.id)
     }
 
     #if PROMO
@@ -294,12 +143,6 @@ final class PrismModel {
                                  playing: true, plan: mode.plan)
     }
     #endif
-
-    /// The gain a stem is heard at (for the UI).
-    func isAudible(_ stem: Stem) -> Bool {
-        let soloing = stems.contains(where: \.soloed)
-        return (soloing ? stem.soloed : !stem.muted) && stem.level > 0
-    }
 
     // MARK: Sources
 
@@ -319,7 +162,7 @@ final class PrismModel {
 
     func select(_ newSource: AudioSource) {
         guard newSource != source else { return }
-        if case .one(_?) = saving { save(.off) }   // that song belongs to the last source
+        saver.sourceChanged()
         source = newSource
         nowPlaying.bundleID = newSource.bundleID
         nowPlaying.show(file: nil)
@@ -374,17 +217,9 @@ final class PrismModel {
         refreshSources()
         if !isOn || isFailed { turnOn() }
         Task {
-            let asset = AVURLAsset(url: url)
-            let metadata = (try? await asset.load(.commonMetadata)) ?? []
-            func text(_ id: AVMetadataIdentifier) async -> String? {
-                let item = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: id).first
-                return (try? await item?.load(.stringValue)).flatMap { $0.isEmpty ? nil : $0 }
-            }
-            let title = await text(.commonIdentifierTitle) ?? file.name
-            let artist = await text(.commonIdentifierArtist) ?? ""
-            let duration = (try? await asset.load(.duration))?.seconds
+            let track = await NowPlaying.Track(reading: file, at: url)
             guard source == file else { return }
-            nowPlaying.show(file: .init(id: file.id, title: title, artist: artist, album: "", duration: duration))
+            nowPlaying.show(file: track)
         }
     }
 
@@ -399,128 +234,13 @@ final class PrismModel {
         engine?.seek(to: seconds)
     }
 
-    // MARK: Saving
-
-    /// Which live songs to save. Not kept between launches: Prism asks each time.
-    private(set) var saving = SongRecorder.Scope.off
-    /// True from launch until the user has said whether to save songs.
-    private(set) var asksToSave = true
-    /// The one song to save was joined partway through, so it has to be played again from the start.
-    private(set) var needsStartOver = false
-
-    /// The song that's playing, for saving only that one; one with no song means the next to be heard.
-    var thisSong: SongRecorder.Scope {
-        .one(nowPlaying.supportsTransport ? nowPlaying.track.flatMap { $0.title.isEmpty ? nil : Song($0) } : nil)
-    }
-
-    func save(_ scope: SongRecorder.Scope) {
-        asksToSave = false
-        saving = scope
-        needsStartOver = false
-        if case .one(let song?) = scope {
-            if !saveVersions.isEmpty, missingVersions(of: song).isEmpty {
-                saving = .off
-                saveStatus = .alreadySaved(song.title)
-            } else {
-                needsStartOver = saveStatus != .saving(song.title)
-            }
-        }
-        engine?.recorder?.update(saveSettings)
-    }
-
-    /// Plays the current song again from the top, so that all of it can be saved.
-    func startOver() {
-        nowPlaying.send("set player position to 0")
-        nowPlaying.send("play")
-        nowPlaying.refresh()   // Music doesn't announce a seek
-    }
-
-    private func recorderReported(_ status: SongRecorder.Status) {
-        saveStatus = status
-        switch status {
-        case .saving: needsStartOver = false
-        case .saved(let title), .alreadySaved(let title):
-            if case .one(let song) = saving, song == nil || song?.title == title { save(.off) }
-        case .waiting: stopSavingIfMovedOn()
-        case .failed: break
-        }
-    }
-
-    /// The player left the one song to save before it was heard to the end.
-    private func stopSavingIfMovedOn() {
-        guard case .one(let song?) = saving, saveStatus != .saving(song.title), let track = nowPlaying.track,
-              !song.isSame(as: Song(track)) else { return }
-        save(.off)
-    }
-
-    private func missingVersions(of song: Song) -> Set<Preset> {
-        saveSettings.versions.filter { !FileManager.default.fileExists(atPath: song.url($0, in: saveFolder).path) }
-    }
-
-    /// The presets songs are saved as, by ID.
-    var saveVersions = Set(UserDefaults.standard.stringArray(forKey: "saveVersions").flatMap { $0.isEmpty ? nil : $0 }
-        ?? [Preset.instrumental.id]) {
-        didSet {
-            UserDefaults.standard.set(Array(saveVersions), forKey: "saveVersions")
-            engine?.recorder?.update(saveSettings)
-        }
-    }
-    var saveFolder = UserDefaults.standard.string(forKey: "saveFolder").map { URL(fileURLWithPath: $0, isDirectory: true) }
-        ?? URL.musicDirectory.appendingPathComponent("Prism", isDirectory: true) {
-        didSet {
-            UserDefaults.standard.set(saveFolder.path, forKey: "saveFolder")
-            engine?.recorder?.update(saveSettings)
-        }
-    }
-    private var saveSettings: SongRecorder.Settings {
-        .init(scope: saving, versions: Set(presets.filter { saveVersions.contains($0.id) }), folder: saveFolder)
-    }
-    private(set) var saveStatus = SongRecorder.Status.waiting
-    /// How far a local file's save has got, 0…1; nil when none is running.
-    private(set) var fileSaveProgress: Double?
-    private var fileSave: Task<Void, Never>?
-    var canSaveFile: Bool { source.file != nil && nowPlaying.track != nil && separator != nil && !saveVersions.isEmpty }
-
     /// Separates the whole file and saves the chosen versions, much faster than playing it.
     func saveFile() {
-        guard canSaveFile, fileSave == nil, let url = source.file, let track = nowPlaying.track, let separator else { return }
-        let song = Song(track), settings = saveSettings
-        let versions = missingVersions(of: song)
-        guard !versions.isEmpty else { saveStatus = .alreadySaved(song.title); return }
-        fileSaveProgress = 0
-        fileSave = Task {
-            do {
-                try await Self.export(url, as: song, versions: Array(versions), to: settings.folder, with: separator) { fraction in
-                    Task { @MainActor in if self.fileSaveProgress != nil { self.fileSaveProgress = fraction } }
-                }
-                saveStatus = .saved(song.title)
-            } catch {
-                saveStatus = error is CancellationError ? .waiting : .failed(error.localizedDescription)
-            }
-            fileSaveProgress = nil
-            fileSave = nil
-        }
+        guard canSaveFile, let url = source.file, let track = nowPlaying.track, let separator else { return }
+        saver.saveFile(url, as: Song(track), with: separator)
     }
 
-    func cancelFileSave() { fileSave?.cancel() }
-
-    @concurrent nonisolated static func export(_ url: URL, as song: Song, versions: [Preset], to folder: URL, with separator: ChunkSeparator,
-                                               progress: @Sendable (Double) -> Void) async throws {
-        let stream = FileStream(reader: try AudioFileReader(url), separator: separator)
-        let writer = try MixWriter(versions, stems: separator.config.instruments)
-        while let block = try stream.next() {
-            if stream.failed { throw SeparationFailed() }
-            try writer.write(block, range: 0 ..< block[0].count)
-            progress(min(1, writer.seconds / stream.duration))
-            // Throws once cancelled; the pause also lets live playback have the GPU in between.
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        try writer.save(as: song, in: folder)
-    }
-
-    private struct SeparationFailed: LocalizedError {
-        var errorDescription: String? { "The GPU reported an error, so the file wasn't saved. Try again." }
-    }
+    var canSaveFile: Bool { source.file != nil && nowPlaying.track != nil && separator != nil && !saver.saveVersions.isEmpty }
 
     /// Quitting: keep a recording that's under way.
     func finishSaving() { engine?.recorder?.finish() }
@@ -558,7 +278,6 @@ final class PrismModel {
         }
     }
 
-    private var downloadTask: Task<Void, Never>?
     /// True from a first-run download until Prism is up, so the panel shows its setup page throughout.
     private(set) var settingUp = false
     var showsSetup: Bool {
@@ -568,73 +287,15 @@ final class PrismModel {
         default: return false
         }
     }
-    private var installing: Bool { if case .installing = status { true } else { false } }
-    private var lastSample: (time: Date, bytes: Int64)?
-    private var bytesPerSecond: Double?
-    private var downloadStart = Date()
-    /// Counts download attempts, so one that was cancelled can't act on the next one's behalf.
-    private var downloadGeneration = 0
 
     /// First run: fetch the stem model, then carry on starting up.
     private func download() {
         settingUp = true
-        status = .installing(Install())
-        lastSample = nil
-        bytesPerSecond = nil
-        downloadStart = Date()
-        downloadGeneration += 1
-        let generation = downloadGeneration
-        downloadTask = Task {
-            do {
-                try await ModelLocation.install { step in
-                    Task { @MainActor in
-                        guard generation == self.downloadGeneration else { return }
-                        self.record(step)
-                    }
-                }
-                guard generation == downloadGeneration, installing, !Task.isCancelled else { return }
-                load()
-            } catch {
-                guard generation == downloadGeneration, installing, !Task.isCancelled else { return }   // cancelled or retried
-                status = .failed(error.localizedDescription)
-            }
+        installer.start { [weak self] in
+            self?.status = .installing($0)
+        } finished: { [weak self] error in
+            if let error { self?.status = .failed(error.localizedDescription) } else { self?.load() }
         }
-    }
-
-    private func record(_ step: ModelLocation.Step) {
-        guard case .installing(var install) = status else { return }
-        switch step {
-        case .checking: install.step = .checking; install.received = install.total; install.secondsLeft = nil
-        case .preparing: install.step = .preparing; install.received = install.total; install.secondsLeft = nil
-        case .downloading(let received, let total):
-            if install.step != .downloading {
-                // Either a late update from the download that just finished, or a retry starting over.
-                guard received < install.received else { return }
-                install.step = .downloading
-            }
-            if received < install.received {
-                // Starting over (a retry): the old speed no longer applies.
-                install.secondsLeft = nil
-                lastSample = nil
-                bytesPerSecond = nil
-                downloadStart = Date()
-            }
-            let now = Date()
-            if let last = lastSample {
-                let dt = now.timeIntervalSince(last.time)
-                guard dt >= 0.25 || received >= total else { return }   // a few updates a second is plenty
-                // A slow average keeps the estimate from jumping with every burst of the connection.
-                let instant = Double(received - last.bytes) / dt
-                bytesPerSecond = bytesPerSecond.map { $0 * 0.94 + instant * 0.06 } ?? instant   // about a 4 s average
-            }
-            lastSample = (now, received)
-            install.received = received
-            install.total = total
-            if let rate = bytesPerSecond, rate > 0, now.timeIntervalSince(downloadStart) > 2 {
-                install.secondsLeft = Double(max(0, total - received)) / rate
-            }
-        }
-        status = .installing(install)
     }
 
     private func load() {
@@ -670,8 +331,7 @@ final class PrismModel {
     }
 
     func turnOff() {
-        downloadTask?.cancel()
-        downloadTask = nil
+        installer.cancel()
         settingUp = false
         if engine != nil { perf.event("off") }
         perf.end()
@@ -679,7 +339,6 @@ final class PrismModel {
         engine = nil
         updateMusicVolume()
         listeners = []
-        rateListener = nil
         statsTimer?.invalidate()
         statsTimer = nil
         stats = nil
@@ -699,7 +358,7 @@ final class PrismModel {
         let system = AudioObjectID(kAudioObjectSystemObject)
         listeners = [
             AudioObjects.listen(system, kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in
-                MainActor.assumeIsolated { self?.outputChanged() }
+                MainActor.assumeIsolated { self?.output.changed() }
             },
             AudioObjects.listen(system, kAudioHardwarePropertyProcessObjectList) { [weak self] in
                 MainActor.assumeIsolated { self?.processesChanged() }
@@ -713,19 +372,6 @@ final class PrismModel {
         statsTimer = timer
     }
 
-    /// Connecting AirPods and the like sends several notifications in a row. Wait for them to settle and
-    /// rebuild once, or not at all if nothing changed: a rebuild cuts off the song being saved.
-    private func outputChanged() {
-        outputChange?.cancel()
-        outputChange = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            let device = AudioObjects.defaultOutputDevice
-            if engine != nil, builtFor == (device, AudioObjects.sampleRate(device)) { return }
-            rebuild()
-        }
-    }
-
     private func processesChanged() {
         refreshSources()
         guard isOn, source.target != .system else { return }
@@ -736,16 +382,13 @@ final class PrismModel {
         guard let separator, status != .off else { return }
         engine?.stop()
         engine = nil
-        rateListener = nil
         permissionProblem = false
         silentSince = nil
-        saveStatus = .waiting
-        if case .one(_?) = saving { needsStartOver = true }
-        let device = AudioObjects.defaultOutputDevice
-        builtFor = (device, AudioObjects.sampleRate(device))
+        saver.engineRebuilt()
+        let speakers = OutputWatcher.Output.current
         if let file = source.file {
             tappedProcesses = []
-            play(file, with: separator)
+            play(file, on: speakers, with: separator)
             return
         }
         let processes = ProcessTap.processes(for: source.target)
@@ -756,9 +399,9 @@ final class PrismModel {
         }
         do {
             let tap = try ProcessTap(target: source.target, processes: processes)
-            let recorder = SongRecorder(settings: saveSettings, stems: separator.config.instruments, rate: tap.sampleRate,
+            let recorder = SongRecorder(settings: saver.settings, stems: separator.config.instruments, rate: tap.sampleRate,
                                         untitledName: nowPlaying.supportsTransport ? nil : source.name) { [weak self] status in
-                Task { @MainActor in self?.recorderReported(status) }
+                Task { @MainActor in self?.saver.recorderReported(status) }
             }
             let engine = LiveEngine(tap: tap, separator: separator, plan: mode.plan, recorder: recorder)
             self.engine = engine
@@ -769,9 +412,7 @@ final class PrismModel {
             applyGains()
             if nowPlaying.supportsTransport { engine.setHold(!nowPlaying.isPlaying && nowPlaying.track != nil) }
             try engine.start()
-            rateListener = AudioObjects.listen(engine.outputDeviceID, kAudioDevicePropertyNominalSampleRate) { [weak self] in
-                MainActor.assumeIsolated { self?.outputChanged() }
-            }
+            output.use(speakers, on: engine.outputDeviceID)
             status = .live
             perf.begin(mode: mode, engine: engine, source: source.name)
             perf.event("start", "\(source.name) → \(engine.outputDeviceName) at \(Int(engine.sampleRate)) Hz")
@@ -782,7 +423,7 @@ final class PrismModel {
         }
     }
 
-    private func play(_ file: URL, with separator: ChunkSeparator) {
+    private func play(_ file: URL, on speakers: OutputWatcher.Output, with separator: ChunkSeparator) {
         do {
             let stream = FileStream(reader: try AudioFileReader(file), separator: separator)
             let engine = LiveEngine(tap: SpeakerOutput(), file: stream, separator: separator, plan: LatencyMode.studio.plan)
@@ -792,9 +433,7 @@ final class PrismModel {
             if filePosition > 0 { engine.seek(to: filePosition) }
             engine.setHold(!filePlaying)
             try engine.start()
-            rateListener = AudioObjects.listen(engine.outputDeviceID, kAudioDevicePropertyNominalSampleRate) { [weak self] in
-                MainActor.assumeIsolated { self?.outputChanged() }
-            }
+            output.use(speakers, on: engine.outputDeviceID)
             status = .live
         } catch {
             engine = nil
@@ -813,7 +452,7 @@ final class PrismModel {
         case .resumed: engine.setHold(false)
         case .jumped:
             engine.flush()
-            if case .one(_?) = saving { needsStartOver = true }
+            saver.lostAudio()
         }
     }
 
@@ -832,6 +471,12 @@ final class PrismModel {
             perf.tick(engine: engine, stats: latest, mode: mode)
         } else if filePlaying {
             filePosition = engine.filePosition
+            if engine.fileEnded, let failure = engine.fileFailure {
+                engine.stop()
+                self.engine = nil
+                status = .failed(failure)
+                return
+            }
             if engine.fileEnded {
                 filePlaying = false
                 filePosition = fileDuration
@@ -873,34 +518,11 @@ final class PrismModel {
     var openWindows: Set<String> = []
     /// Any window that opens at launch is open by now. Launched in the background, Prism may open none.
     var hasLaunched = false
-
-    // MARK: Launch at login
-
-    /// macOS keeps this, not Prism, and takes about 25 ms to answer. So it's asked now and then, never while
-    /// drawing: the menu is rebuilt on every step of a fader drag.
-    private(set) var launchesAtLogin = false
-
-    func refreshLaunchesAtLogin() { launchesAtLogin = SMAppService.mainApp.status == .enabled }
-
-    func setLaunchesAtLogin(_ on: Bool) {
-        try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-        refreshLaunchesAtLogin()
-    }
-}
-
-extension Song {
-    init(_ track: NowPlaying.Track) { self.init(title: track.title, artist: track.artist, duration: track.duration) }
 }
 
 extension Double {
     func rounded(toPlaces places: Int) -> Double {
         let scale = Foundation.pow(10, Double(places))
         return (self * scale).rounded() / scale
-    }
-}
-
-extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 }

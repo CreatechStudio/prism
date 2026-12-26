@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import os
 
-let prismLog = Logger(subsystem: "com.createchstudio.prism", category: "live")
+nonisolated let prismLog = Logger(subsystem: "com.createchstudio.prism", category: "live")
 
 /// Follows Spotify and Apple Music through the notifications they broadcast, so the pipeline can
 /// hold on pause (instant, no latency on resume) and drop stale audio on a skip or seek.

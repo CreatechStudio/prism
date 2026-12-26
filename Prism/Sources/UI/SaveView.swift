@@ -6,7 +6,7 @@ struct SaveButton: View {
     @State private var showsOptions = false
 
     private var active: Bool {
-        model.source.file == nil ? model.saving != .off && !model.saveVersions.isEmpty : model.fileSaveProgress != nil
+        model.source.file == nil ? model.saver.saving != .off && !model.saver.saveVersions.isEmpty : model.saver.fileSaveProgress != nil
     }
 
     var body: some View {
@@ -33,7 +33,7 @@ private struct SaveOptions: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.source.file == nil ? "Save Songs" : "Save This File As").font(.headline)
             if model.source.file == nil {
-                Picker("Save for", selection: Binding(get: { model.saving }, set: { model.save($0) })) {
+                Picker("Save for", selection: Binding(get: { model.saver.saving }, set: { model.saver.save($0) })) {
                     Text("Off").tag(SongRecorder.Scope.off)
                     Text("Every Song").tag(SongRecorder.Scope.every)
                     Text("Just This One").tag(thisOne)
@@ -42,9 +42,9 @@ private struct SaveOptions: View {
                 .pickerStyle(.menu)
             }
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(model.presets) { version in
-                    Toggle(isOn: Binding(get: { model.saveVersions.contains(version.id) }, set: { on in
-                        if on { model.saveVersions.insert(version.id) } else { model.saveVersions.remove(version.id) }
+                ForEach(model.mixer.presets) { version in
+                    Toggle(isOn: Binding(get: { model.saver.saveVersions.contains(version.id) }, set: { on in
+                        if on { model.saver.saveVersions.insert(version.id) } else { model.saver.saveVersions.remove(version.id) }
                     })) {
                         Label(version.title, systemImage: version.symbol)
                     }
@@ -58,10 +58,10 @@ private struct SaveOptions: View {
             if let status { Text(status).font(.caption).fixedSize(horizontal: false, vertical: true) }
             Divider()
             HStack {
-                Button(model.saveFolder.lastPathComponent, systemImage: "folder") { NSWorkspace.shared.open(existingFolder) }
+                Button(model.saver.saveFolder.lastPathComponent, systemImage: "folder") { NSWorkspace.shared.open(existingFolder) }
                     .buttonStyle(.plain)
                     .lineLimit(1)
-                    .help("Show \(model.saveFolder.path) in Finder")
+                    .help("Show \(model.saver.saveFolder.path) in Finder")
                 Spacer()
                 Button("Change…", action: chooseFolder).controlSize(.small)
             }
@@ -72,14 +72,14 @@ private struct SaveOptions: View {
 
     /// The song already being saved, or the one that would be.
     private var thisOne: SongRecorder.Scope {
-        if case .one = model.saving { model.saving } else { model.thisSong }
+        if case .one = model.saver.saving { model.saver.saving } else { model.saver.thisSong }
     }
 
     @ViewBuilder private var fileSave: some View {
-        if let progress = model.fileSaveProgress {
+        if let progress = model.saver.fileSaveProgress {
             HStack {
                 ProgressView(value: progress).tint(Palette.accent)
-                Button("Cancel") { model.cancelFileSave() }.controlSize(.small)
+                Button("Cancel") { model.saver.cancelFileSave() }.controlSize(.small)
             }
         } else {
             Button("Save Now") { model.saveFile() }
@@ -91,7 +91,7 @@ private struct SaveOptions: View {
 
     private var explanation: String {
         if model.source.file != nil { return "The whole file is split at once, faster than it plays." }
-        if case .one(let song) = model.saving {
+        if case .one(let song) = model.saver.saving {
             if !model.nowPlaying.supportsTransport {
                 return "Prism can't tell which song \(model.source.name) is playing, so it saves until the sound stops, then turns saving off."
             }
@@ -104,11 +104,11 @@ private struct SaveOptions: View {
     }
 
     private var status: String? {
-        if model.fileSaveProgress != nil { return nil }
-        switch model.saveStatus {
+        if model.saver.fileSaveProgress != nil { return nil }
+        switch model.saver.saveStatus {
         case .waiting:
-            guard model.source.file == nil, model.status == .live, model.saving != .off, !model.saveVersions.isEmpty else { return nil }
-            if case .one(let song?) = model.saving { return "Waiting for “\(song.title)” to start" }
+            guard model.source.file == nil, model.status == .live, model.saver.saving != .off, !model.saver.saveVersions.isEmpty else { return nil }
+            if case .one(let song?) = model.saver.saving { return "Waiting for “\(song.title)” to start" }
             return model.nowPlaying.supportsTransport ? "Waiting for the next song to start" : "Waiting for sound"
         case .saving(let title): return "Saving “\(title)”…"
         case .alreadySaved(let title): return "“\(title)” is already saved"
@@ -119,8 +119,8 @@ private struct SaveOptions: View {
 
     /// The folder is only made when the first song is saved.
     private var existingFolder: URL {
-        try? FileManager.default.createDirectory(at: model.saveFolder, withIntermediateDirectories: true)
-        return model.saveFolder
+        try? FileManager.default.createDirectory(at: model.saver.saveFolder, withIntermediateDirectories: true)
+        return model.saver.saveFolder
     }
 
     private func chooseFolder() {
@@ -128,9 +128,9 @@ private struct SaveOptions: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.directoryURL = model.saveFolder
+        panel.directoryURL = model.saver.saveFolder
         panel.prompt = "Choose"
         NSApp.activate()
-        if panel.runModal() == .OK, let url = panel.url { model.saveFolder = url }
+        if panel.runModal() == .OK, let url = panel.url { model.saver.saveFolder = url }
     }
 }

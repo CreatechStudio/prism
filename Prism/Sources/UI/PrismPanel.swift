@@ -8,7 +8,7 @@ enum Palette {
 
 struct PrismPanel: View {
     static let width: CGFloat = 360
-    @Bindable var model: PrismModel
+    let model: PrismModel
     @State private var dropTargeted = false
 
     var body: some View {
@@ -27,16 +27,16 @@ struct PrismPanel: View {
                     AutomationNotice(app: model.source.name)
                 }
                 if model.source.file == nil {
-                    if model.asksToSave {
+                    if model.saver.asksToSave {
                         SavePrompt(model: model)
-                    } else if model.needsStartOver, model.status == .live, case .one(let song?) = model.saving {
+                    } else if model.saver.needsStartOver, model.status == .live, case .one(let song?) = model.saver.saving {
                         StartOverNotice(model: model, title: song.title)
                     }
                 }
                 PresetStrip(model: model)
                 CustomPresets(model: model)
                 VStack(spacing: 6) {
-                    ForEach($model.stems) { $stem in
+                    ForEach(Bindable(model.mixer).stems) { $stem in
                         StemRow(model: model, stem: $stem)
                     }
                 }
@@ -62,11 +62,11 @@ struct PrismPanel: View {
         .onAppear {
             MeterHub.shared.engine = model.engine
             model.refreshSources()
-            model.refreshLaunchesAtLogin()
+            LoginItem.shared.refresh()
         }
         // It may have been changed in System Settings meanwhile.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            model.refreshLaunchesAtLogin()
+            LoginItem.shared.refresh()
         }
         .onChange(of: model.engine === nil) { MeterHub.shared.engine = model.engine }
     }
@@ -233,9 +233,9 @@ private struct PresetStrip: View {
         GlassEffectContainer(spacing: 6) {
             HStack(spacing: 6) {
                 ForEach(Preset.builtIn) { preset in
-                    let selected = model.activePreset == preset
+                    let selected = model.mixer.activePreset == preset
                     Button {
-                        model.apply(preset)
+                        model.mixer.apply(preset)
                     } label: {
                         VStack(spacing: 4) {
                             Image(systemName: preset.symbol)
@@ -271,17 +271,17 @@ private struct CustomPresets: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if !model.customPresets.isEmpty {
+            if !model.mixer.customPresets.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
-                        ForEach(model.customPresets) { chip($0) }
+                        ForEach(model.mixer.customPresets) { chip($0) }
                     }
                 }
                 .scrollIndicators(.hidden)
                 .clipShape(Capsule())
             }
             Button { naming = true } label: {
-                Label(model.customPresets.isEmpty ? "Save Mix as Preset" : "Save Mix", systemImage: "plus")
+                Label(model.mixer.customPresets.isEmpty ? "Save Mix as Preset" : "Save Mix", systemImage: "plus")
                     .font(.system(size: 11, weight: .medium))
                     .fixedSize()
                     .padding(.horizontal, 10)
@@ -291,8 +291,8 @@ private struct CustomPresets: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             // Always here, so nothing moves under the pointer while a fader is dragged.
-            .disabled(model.activePreset != nil)
-            .opacity(model.activePreset == nil ? 1 : 0.5)
+            .disabled(model.mixer.activePreset != nil)
+            .opacity(model.mixer.activePreset == nil ? 1 : 0.5)
             .help("Move the faders, then keep the mix as a preset for listening and saving")
             .popover(isPresented: $naming, arrowEdge: .bottom) { PresetNaming(model: model) }
             Spacer(minLength: 0)
@@ -300,8 +300,8 @@ private struct CustomPresets: View {
     }
 
     private func chip(_ preset: Preset) -> some View {
-        let selected = model.activePreset == preset
-        return Button { model.apply(preset) } label: {
+        let selected = model.mixer.activePreset == preset
+        return Button { model.mixer.apply(preset) } label: {
             Text(preset.title)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(selected ? .white : .primary)
@@ -325,7 +325,7 @@ private struct PresetNaming: View {
     @Environment(\.dismiss) private var dismiss
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
-    private var existing: Preset? { trimmed.isEmpty ? nil : model.preset(named: trimmed) }
+    private var existing: Preset? { trimmed.isEmpty ? nil : model.mixer.preset(named: trimmed) }
     private var isBuiltIn: Bool { existing.map(Preset.builtIn.contains) ?? false }
 
     var body: some View {
@@ -350,7 +350,7 @@ private struct PresetNaming: View {
 
     private func save() {
         guard !trimmed.isEmpty, !isBuiltIn else { return }
-        model.savePreset(named: trimmed)
+        model.mixer.savePreset(named: trimmed)
         dismiss()
     }
 }
@@ -365,16 +365,16 @@ private struct StemRow: View {
     @State private var dragged = false
 
     private var slot: Int { model.engine?.stemNames.firstIndex(of: stem.id) ?? Stem.catalogue.firstIndex { $0.id == stem.id } ?? 0 }
-    private var audible: Bool { model.isAudible(stem) }
+    private var audible: Bool { model.mixer.isAudible(stem) }
 
     var body: some View {
         HStack(spacing: 8) {
             fader
             RowButton(symbol: stem.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", active: stem.muted,
-                      tint: .secondary, help: stem.muted ? "Unmute \(stem.title)" : "Mute \(stem.title)") { model.toggleMute(stem.id) }
+                      tint: .secondary, help: stem.muted ? "Unmute \(stem.title)" : "Mute \(stem.title)") { model.mixer.toggleMute(stem.id) }
                 .promoAnchor("mute.\(stem.id)")
             RowButton(symbol: "headphones", active: stem.soloed, tint: Palette.accent,
-                      help: stem.soloed ? "Stop Soloing \(stem.title)" : "Solo \(stem.title)") { model.toggleSolo(stem.id) }
+                      help: stem.soloed ? "Stop Soloing \(stem.title)" : "Solo \(stem.title)") { model.mixer.toggleSolo(stem.id) }
                 .promoAnchor("solo.\(stem.id)")
         }
     }
@@ -419,7 +419,7 @@ private struct StemRow: View {
                         stem.level = min(1, max(0, start + value.translation.width / geometry.size.width))
                     }
                     .onEnded { _ in
-                        if !dragged { model.toggleMute(stem.id) }
+                        if !dragged { model.mixer.toggleMute(stem.id) }
                         dragStart = nil
                         dragged = false
                     }
@@ -435,7 +435,7 @@ private struct StemRow: View {
                 @unknown default: break
                 }
             }
-            .accessibilityAction(named: stem.muted ? "Unmute" : "Mute") { model.toggleMute(stem.id) }
+            .accessibilityAction(named: stem.muted ? "Unmute" : "Mute") { model.mixer.toggleMute(stem.id) }
         }
         .frame(height: 32)
         .promoAnchor("fader.\(stem.id)")
@@ -537,7 +537,7 @@ private struct Footer: View {
                 CheckForUpdatesButton()
                 ReportProblemButton()
                 Divider()
-                Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
+                Toggle("Open at Login", isOn: Binding(get: { LoginItem.shared.isEnabled }, set: { LoginItem.shared.set($0) }))
                 Toggle("Show in Menu Bar", isOn: $showsMenuBarIcon)
                 Toggle("Hide Dock Icon When Window Is Closed", isOn: $hidesDockIcon)
                     .disabled(!showsMenuBarIcon)
@@ -695,9 +695,9 @@ private struct SavePrompt: View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "square.and.arrow.down", tint: Palette.accent, text: "Save songs as they play? \(versions)")
             HStack {
-                Button("Every Song") { model.save(.every) }
-                Button("Just This One") { model.save(model.thisSong) }
-                Button("Don't Save") { model.save(.off) }
+                Button("Every Song") { model.saver.save(.every) }
+                Button("Just This One") { model.saver.save(model.saver.thisSong) }
+                Button("Don't Save") { model.saver.save(.off) }
             }
             .buttonStyle(.glass)
             .controlSize(.small)
@@ -705,7 +705,7 @@ private struct SavePrompt: View {
     }
 
     private var versions: String {
-        let titles = model.presets.filter { model.saveVersions.contains($0.id) }.map(\.title)
+        let titles = model.mixer.presets.filter { model.saver.saveVersions.contains($0.id) }.map(\.title)
         return titles.isEmpty ? "Choose the versions with the save button below."
             : "You'll get \(titles.formatted(.list(type: .and))); change that with the save button below."
     }
@@ -719,7 +719,7 @@ private struct StartOverNotice: View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(symbol: "arrow.counterclockwise", tint: Palette.accent,
                    text: "To save “\(title)”, Prism has to hear it from the start.")
-            Button("Start Over") { model.startOver() }
+            Button("Start Over") { model.saver.startOver() }
                 .buttonStyle(.glass)
                 .controlSize(.small)
         }

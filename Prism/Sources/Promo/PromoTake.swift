@@ -143,7 +143,7 @@ final class PromoDirector: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         model.promoGoLive(title: spec.title, artist: spec.artist, album: spec.album,
                           artwork: URL(fileURLWithPath: spec.artwork), latency: spec.latency)
-        model.bypass = true
+        model.mixer.bypass = true
 
         let panel = PrismPanel(model: model)
             .overlay(alignment: .topLeading) { PromoSourceMenu() }

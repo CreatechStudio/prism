@@ -52,7 +52,7 @@ struct SetupView: View {
         .animation(.easeOut(duration: 0.3), value: model.status)
     }
 
-    private var install: PrismModel.Install? {
+    private var install: InstallProgress? {
         if case .installing(let install) = model.status { install } else { nil }
     }
 

@@ -50,6 +50,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private let seekRequest = Mutex<Double?>(nil)
     private let playedFrom = Mutex<(seconds: Double, frame: Int)>((0, 0))
     private let fileRead = Atomic<Bool>(false)
+    private let readFailure = Mutex<String?>(nil)
     /// Wakes the worker early for a flush, a mode change or stop.
     private let wake = DispatchSemaphore(value: 0)
 
@@ -216,10 +217,12 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         return from.seconds + Double(max(0, outputRing.writePosition - outputRing.available - from.frame)) / rate
     }
 
-    /// Files only: the whole file has been played.
+    /// Files only: everything that could be read has been played. If that wasn't the whole file, `fileFailure` says why.
     var fileEnded: Bool {
         fileRead.load(ordering: .acquiring) && outputRing.available == 0 && seekRequest.withLock { $0 } == nil
     }
+
+    var fileFailure: String? { readFailure.withLock { $0 } }
 
     func setPlan(_ plan: StreamingPlan) { planRequest.withLock { $0 = plan }; wake.signal() }
 
@@ -414,6 +417,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         while running.load(ordering: .acquiring) {
             if let target = seekRequest.withLock({ $0 }) {
                 file.seek(to: target)
+                readFailure.withLock { $0 = nil }
                 fileRead.store(false, ordering: .releasing)
                 let end = outputRing.writePosition
                 discardTarget.store(end, ordering: .releasing)
@@ -425,8 +429,16 @@ nonisolated final class LiveEngine: @unchecked Sendable {
                 continue
             }
             let started = clock.now
-            // A file that can't be read any further ends there.
-            guard let block = try? file.next() else {
+            let next: [[Float]]?
+            do {
+                next = try file.next()
+            } catch {
+                // What was read before still plays; then the UI says why it stopped.
+                prismLog.error("file can't be read any further: \(error, privacy: .public)")
+                readFailure.withLock { $0 = error.localizedDescription }
+                next = nil
+            }
+            guard let block = next else {
                 fileRead.store(true, ordering: .releasing)
                 continue
             }

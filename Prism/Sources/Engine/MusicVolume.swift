@@ -1,5 +1,13 @@
 import AppKit
 
+/// Runs AppleScript against a player: `NowPlaying`, or a pretend one in the tests.
+protocol ScriptRunner: AnyObject {
+    func run(_ source: String, then handle: (@Sendable (NSAppleEventDescriptor) -> Void)?)
+    func runNow(_ source: String) -> Bool
+}
+
+extension NowPlaying: ScriptRunner {}
+
 /// Keeps Music out of screen sharing by turning its own volume almost all the way down.
 ///
 /// Muting the tapped app only silences the speakers: anything else that records the Mac still gets the
@@ -16,18 +24,20 @@ final class MusicVolume {
     private(set) var gain: Float = 1 { didSet { if gain != oldValue { onGain?(gain) } } }
     var onGain: ((Float) -> Void)?
 
-    private let player: NowPlaying
+    private let player: any ScriptRunner
+    private let settings: UserDefaults
     private(set) var isLowering = false
     private var asked = Date.distantPast
     private var observer: NSObjectProtocol?
     /// The volume to go back to. On disk, so that a crash doesn't leave Music quiet for good.
     private var kept: Int? {
-        get { UserDefaults.standard.object(forKey: "musicVolume") as? Int }
-        set { UserDefaults.standard.set(newValue, forKey: "musicVolume") }
+        get { settings.object(forKey: "musicVolume") as? Int }
+        set { settings.set(newValue, forKey: "musicVolume") }
     }
 
-    init(player: NowPlaying) {
+    init(player: any ScriptRunner, settings: UserDefaults = .standard) {
         self.player = player
+        self.settings = settings
         // Music remembers its volume when it quits, so one that was closed while quiet opens quiet.
         observer = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] note in
