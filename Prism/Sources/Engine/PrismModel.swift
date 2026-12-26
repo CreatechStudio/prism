@@ -179,6 +179,7 @@ final class PrismModel {
     /// A take shows the app live on a given track without running the engine.
     func promoGoLive(title: String, artist: String, album: String, artwork: URL, latency: Double) {
         nowPlaying.promoShow(title: title, artist: artist, album: album, artwork: artwork)
+        saver.save(.off)   // no question about saving songs in the picture
         status = .live
         stats = LiveEngine.Stats(latency: latency, chunkMilliseconds: 600, load: 0.2, underruns: 0, receivingAudio: true,
                                  playing: true, plan: mode.plan)

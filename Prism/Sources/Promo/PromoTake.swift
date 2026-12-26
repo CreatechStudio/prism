@@ -2,6 +2,8 @@
 import AppKit
 import AVFoundation
 import CoreMedia
+import MelismaKit
+import MelismaStage
 import ScreenCaptureKit
 import StemSeparation
 import SwiftUI
@@ -30,12 +32,23 @@ struct PromoSpec: Decodable {
     var layoutOut: String
     var actions: [Action]
     var capture: Bool
+    /// The song's tempo, in 4/4, for the metronome.
+    var bpm: Int?
+    /// Films the lyrics instead of the panel: lines of words, each with when it begins and ends in seconds of film time.
+    var lyrics: [[Word]]?
+    struct Word: Decodable {
+        var text: String
+        var start: Double
+        var end: Double
+    }
 }
 
 /// Where each control ended up, for the film's cursor.
 final class PromoLayout {
     static let shared = PromoLayout()
     var frames: [String: CGRect] = [:]
+    /// What the metronome says it hears.
+    static var heard: Clicker.Heard?
 }
 
 struct PromoAnchor: ViewModifier {
@@ -144,7 +157,9 @@ final class PromoDirector: NSObject, NSApplicationDelegate {
         model.promoGoLive(title: spec.title, artist: spec.artist, album: spec.album,
                           artwork: URL(fileURLWithPath: spec.artwork), latency: spec.latency)
         model.mixer.bypass = true
+        PromoLayout.heard = spec.bpm.map { Clicker.Heard(place: 0, count: 4, bpm: $0) }
 
+        if let lines = spec.lyrics { return filmLyrics(lines) }
         let panel = PrismPanel(model: model)
             .overlay(alignment: .topLeading) { PromoSourceMenu() }
             .environment(\.colorScheme, .dark)
@@ -156,6 +171,33 @@ final class PromoDirector: NSObject, NSApplicationDelegate {
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background(Color(white: 0.115))
+        film(root, size: size, measured: measured)
+    }
+
+    /// The lyrics beside the panel, as tall as it is. Metal draws them, so they're made larger instead of scaled up.
+    private let lyrics = LyricsController()
+    private func filmLyrics(_ lines: [[PromoSpec.Word]]) {
+        let scale = spec.scale
+        let groups = lines.map { words in
+            LyricGroup(main: LyricLine(range: LyricRange(start: words[0].start + spec.lead, end: words.last!.end + spec.lead), words: words.map {
+                LyricWord(text: $0.text, range: LyricRange(start: $0.start + spec.lead, end: $0.end + spec.lead))
+            }))
+        }
+        lyrics.install(document: LyricsDocument(groups: groups), mediaDuration: 240)
+        var style = LyricsConfiguration()
+        style.typography.fontSize = 30 * scale
+        style.typography.fontWeight = .bold
+        style.layout.focusOffset = 130 * scale
+        style.layout.horizontalPadding = 26 * scale
+        style.performance.fpsCap = 120
+        let artwork = NSImage(contentsOfFile: spec.artwork)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        let size = CGSize(width: LyricsPane.width * scale, height: 503 * scale)
+        film(MelismaStage(controller: lyrics, configuration: style, stageConfiguration: MelismaStageConfiguration(isPlaying: true), artwork: artwork)
+            .environment(\.colorScheme, .dark), size: size, measured: size)
+    }
+
+    private func film(_ root: some View, size: CGSize, measured: CGSize) {
+        let scale = CGFloat(spec.scale)
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
         let window = PromoWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -210,6 +252,7 @@ final class PromoDirector: NSObject, NSApplicationDelegate {
     /// shaders behind it) happens off camera instead of stalling a frame on the beat.
     private func warmUp() async {
         try? await Task.sleep(for: .seconds(1.2))
+        if spec.lyrics != nil { return }
         PromoMenu.shared.isOpen = true
         try? await Task.sleep(for: .seconds(0.4))
         PromoMenu.shared.isOpen = false
@@ -221,6 +264,7 @@ final class PromoDirector: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .milliseconds(type == .leftMouseUp ? 420 : 90))
             }
         }
+        model.metronome.isOn = false
         try? await Task.sleep(for: .seconds(0.8))
     }
 
@@ -252,6 +296,7 @@ final class PromoDirector: NSObject, NSApplicationDelegate {
         if filmStart == 0 {
             filmStart = link.targetTimestamp + spec.lead
             capture?.filmStart = filmStart
+            lyrics.synchronize(time: 0, playing: true, seek: true, hostTime: filmStart - spec.lead)
         }
         filmTime = link.targetTimestamp - filmStart
         while nextPress < presses.count, presses[nextPress].t <= filmTime + 0.001 {

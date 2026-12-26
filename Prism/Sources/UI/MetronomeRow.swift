@@ -14,6 +14,7 @@ struct MetronomeRow: View {
             fader
             RowButton(symbol: metronome.isOn ? "speaker.wave.2.fill" : "speaker.slash.fill", active: metronome.isOn, tint: Palette.accent,
                       help: metronome.isOn ? "Turn Off the Metronome" : "Turn On the Metronome") { metronome.isOn.toggle() }
+                .promoAnchor("metronome")
             RowButton(symbol: "slider.horizontal.3", active: showsOptions, tint: .secondary,
                       help: "Metronome Options") { showsOptions.toggle() }
                 .popover(isPresented: $showsOptions, arrowEdge: .trailing) { MetronomeOptions(model: model, metronome: metronome) }
@@ -108,7 +109,11 @@ private struct HeardClick<Content: View>: View {
     @ViewBuilder let content: (Clicker.Heard?) -> Content
 
     var body: some View {
+        #if PROMO
+        content(PromoLayout.heard)   // no engine runs in a take
+        #else
         TimelineView(.periodic(from: .now, by: 0.05)) { _ in content(model.engine?.clicker.heard) }
+        #endif
     }
 }
 
