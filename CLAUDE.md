@@ -12,6 +12,7 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 | `Engine/SongRecorder.swift` | Saving live audio song by song. `MixWriter` writes the files, `Song` names them |
 | `Engine/FileStream.swift` | Reading audio files, for playing and for Save Now |
 | `Engine/NowPlaying.swift` | Spotify and Music: their notifications, plus AppleScript for transport and state |
+| `Engine/MusicVolume.swift` | Keeping Music's original out of screen sharing |
 | `Engine/Sources.swift` | `AudioSource` and what the source menu lists |
 | `Engine/ModelLocation.swift` | Downloading, checking and converting the model |
 | `Audio/` | Core Audio: the process tap, property helpers, ring buffer |
@@ -33,6 +34,7 @@ A macOS 26 menu bar and window app (SwiftUI, Swift 6, Apple silicon only) that t
 - Song changes arrive seconds before their audio leaves the model. `SongRecorder` lines them up by input frame, and keeps a song only if it was heard from the start.
 - Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.refresh()`).
 - Only Spotify and Music say what's playing (`supportsTransport`). For other apps, each stretch of sound is one recording.
+- A tap's mute only reaches the speakers. Every other tap, and ScreenCaptureKit, still gets the original, whatever the mute behaviour or output device (measured on macOS 27.4). What they get is after the app's own volume, which is why `MusicVolume` turns Music down to 2 and `LiveEngine.turnedUp` makes up for it. Music's gain is exactly (volume − 1) / 99; Spotify's hasn't been measured.
 - An app's sound may come from a helper with an unrelated bundle ID (WebKit's GPU process, say). `ProcessTap.processes` also matches by responsible process, through a private API looked up with `dlsym`.
 - `rebuild()` replaces the engine and cuts off the song being saved, so avoid needless ones.
 

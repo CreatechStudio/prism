@@ -513,6 +513,9 @@ private struct Footer: View {
                 }
                 .pickerStyle(.inline)
                 Divider()
+                Toggle("Keep Music's Original Out of Screen Sharing", isOn: $model.hidesOriginal)
+                    .disabled(!model.canHideOriginal)
+                Divider()
                 if !model.openWindows.contains("main") {   // without a Dock icon, this is the way back to it
                     Button("Open Window") {
                         dismiss()   // the menu bar panel, which would stay on top of the window

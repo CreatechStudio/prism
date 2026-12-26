@@ -62,13 +62,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         Self.model.hasLaunched = true
+        Self.model.restoreMusicVolume()
         Updater.shared.start()
         let arguments = ProcessInfo.processInfo.arguments
         if let i = arguments.firstIndex(of: "--tap-pid"), let pid = pid_t(arguments[i + 1]) { Self.model.debugTap(pid: pid) }
         if arguments.contains("--on") || UserDefaults.standard.bool(forKey: "on") { Self.model.turnOn() }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { Self.model.finishSaving() }
+    func applicationWillTerminate(_ notification: Notification) {
+        Self.model.restoreMusicVolumeNow()
+        Self.model.finishSaving()
+    }
 
     /// Closing the window keeps the music flowing; Prism quits only when asked.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

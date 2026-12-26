@@ -159,7 +159,7 @@ final class NowPlaying {
     private static let scripts = DispatchQueue(label: "com.mattfalconer.Prism.applescript")
 
     /// Runs a script against the player on the script queue; notes when Automation permission is denied.
-    private func run(_ source: String, then handle: (@Sendable (NSAppleEventDescriptor) -> Void)? = nil) {
+    func run(_ source: String, then handle: (@Sendable (NSAppleEventDescriptor) -> Void)? = nil) {
         Self.scripts.async {
             var error: NSDictionary?
             let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
@@ -169,6 +169,14 @@ final class NowPlaying {
                 if denied { self.automationDenied = true } else if worked { self.automationDenied = false }
             }
             if let result, error == nil { handle?(result) }
+        }
+    }
+
+    /// Runs a script after any that are waiting, and returns only when it's done. True if the script said so.
+    func runNow(_ source: String) -> Bool {
+        Self.scripts.sync {
+            var error: NSDictionary?
+            return NSAppleScript(source: source)?.executeAndReturnError(&error).booleanValue ?? false
         }
     }
 

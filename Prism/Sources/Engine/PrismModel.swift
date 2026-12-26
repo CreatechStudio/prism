@@ -147,6 +147,12 @@ final class PrismModel {
     private(set) var stats: LiveEngine.Stats?
     private(set) var permissionProblem = false
     let nowPlaying = NowPlaying()
+    private let musicVolume: MusicVolume
+    /// Keeps the original out of screen sharing, which would otherwise get it as well as Prism's mix. Not
+    /// kept between launches, because it holds Music's own volume down.
+    var hidesOriginal = false { didSet { updateMusicVolume() } }
+    /// Only Music: its volume is exactly known, and other apps' isn't.
+    var canHideOriginal: Bool { source.bundleID == NowPlaying.music }
     let perf = PerfRecorder()
 
     private(set) var engine: LiveEngine?
@@ -167,6 +173,8 @@ final class PrismModel {
     var isFailed: Bool { if case .failed = status { true } else { false } }
 
     init() {
+        musicVolume = MusicVolume(player: nowPlaying)
+        musicVolume.onGain = { [weak self] in self?.engine?.setInputGain($0) }
         if let saved = UserDefaults.standard.string(forKey: "source"),
            let match = AudioSource.available().first(where: { $0.id == saved }) ?? (saved == "system" ? .system : nil) {
             source = match
@@ -313,6 +321,7 @@ final class PrismModel {
         filePlaying = newSource.file != nil
         if newSource.file == nil { UserDefaults.standard.set(newSource.id, forKey: "source") }
         nowPlaying.refresh()
+        updateMusicVolume()
         if isOn { rebuild() }
     }
 
@@ -510,6 +519,17 @@ final class PrismModel {
     /// Quitting: keep a recording that's under way.
     func finishSaving() { engine?.recorder?.finish() }
 
+    // MARK: Screen sharing
+
+    /// Music is only turned down while Prism is there to turn it back up.
+    private func updateMusicVolume() {
+        if hidesOriginal, canHideOriginal, engine != nil { musicVolume.lower() } else if musicVolume.isLowering { musicVolume.restore() }
+    }
+
+    /// Opening: undoes what a crash left behind. Quitting: puts Music back.
+    func restoreMusicVolume() { musicVolume.restore() }
+    func restoreMusicVolumeNow() { musicVolume.restoreNow() }
+
     // MARK: On / off
 
     func setOn(_ on: Bool) {
@@ -651,6 +671,7 @@ final class PrismModel {
         perf.end()
         engine?.stop()
         engine = nil
+        updateMusicVolume()
         listeners = []
         rateListener = nil
         statsTimer?.invalidate()
@@ -737,6 +758,7 @@ final class PrismModel {
             self.engine = engine
             if let track = nowPlaying.track { engine.mark(Song(track), position: nowPlaying.predictedPosition() ?? .infinity) }
             engine.silenceOutput = debugSilent
+            engine.setInputGain(musicVolume.gain)
             MeterHub.shared.engine = engine
             applyGains()
             if nowPlaying.supportsTransport { engine.setHold(!nowPlaying.isPlaying && nowPlaying.track != nil) }
@@ -789,6 +811,7 @@ final class PrismModel {
     }
 
     private func updateStats() {
+        updateMusicVolume()
         guard let engine else { return }
         if engine.hasFailed {
             engine.stop()

@@ -30,6 +30,8 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     // Shared with the UI. Plain floats: word-sized and only ever written whole.
     let targetGains: UnsafeMutablePointer<Float>
     private let currentGains: UnsafeMutablePointer<Float>
+    /// What the tap's sound is multiplied by: more than 1 while the player has been turned down (`MusicVolume`).
+    private let inputGain = Atomic<UInt32>(Float(1).bitPattern)
     /// Peak level per slot since the UI last read it (pre-fader, so muted stems still show activity).
     let meters: UnsafeMutablePointer<Float>
 
@@ -78,6 +80,8 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private var master: Float = 0
     private var silentRun = 0
     private var pendingSilence = 0
+    /// Frames until quiet input is turned up again, after some that was too loud for it.
+    private var tooLoud = 0
     /// Extra buffering learned from underruns (device frames).
     private var marginBump = 0
     private var lastDiscard = -1
@@ -175,6 +179,8 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     /// Stops the output instantly and freezes the pipeline (the source paused). Resuming plays on
     /// from exactly where it stopped, so pausing costs no latency.
     func setHold(_ value: Bool) { hold.store(value, ordering: .releasing) }
+
+    func setInputGain(_ gain: Float) { inputGain.store(gain.bitPattern, ordering: .relaxed) }
 
     /// Drops everything in flight (a new track or a seek).
     func flush() { flushRequests.add(1, ordering: .releasing); wake.signal() }
@@ -475,6 +481,7 @@ nonisolated final class LiveEngine: @unchecked Sendable {
         if let input { vDSP_maxmgv(input, 1, &peak, vDSP_Length(frames * stride)) }
         let drain = Int(Double(planLatency.load(ordering: .relaxed)) * rate / StreamingSeparator.sampleRate) + Int(rate * 0.1)
         if peak > 0 {
+            let (input, stride) = turnedUp(input, stride: stride, frames: frames, peak: peak)
             if pendingSilence > 0 {
                 inputRing.write(interleaved: nil, stride: 1, frames: pendingSilence)
                 fedFrames.add(pendingSilence, ordering: .relaxed)
@@ -501,6 +508,19 @@ nonisolated final class LiveEngine: @unchecked Sendable {
             fedFrames.add(pendingSilence, ordering: .relaxed)
             pendingSilence = 0
         }
+    }
+
+    /// Makes up for a player that has been turned down. If someone turns the player up again, its sound
+    /// would come out up to 99 times too loud, so anything louder than it should be is left as it is.
+    private func turnedUp(_ input: UnsafePointer<Float>?, stride: Int, frames: Int, peak: Float) -> (UnsafePointer<Float>?, Int) {
+        var gain = Float(bitPattern: inputGain.load(ordering: .relaxed))
+        guard gain != 1, let input else { return (input, stride) }
+        if peak > MusicVolume.lowPeak { tooLoud = Int(rate * 0.1) } else { tooLoud = max(0, tooLoud - frames) }
+        guard tooLoud == 0 else { return (input, stride) }
+        for side in 0..<2 {
+            vDSP_vsmul(input + min(side, stride - 1), vDSP_Stride(stride), &gain, scratch + side, 2, vDSP_Length(frames))
+        }
+        return (UnsafePointer(scratch), 2)
     }
 
     /// How long to buffer before playing, beyond the first chunk's own compute time. A chunk that

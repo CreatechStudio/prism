@@ -30,6 +30,12 @@ Each time it opens, Prism asks whether to save songs: every one, just this one, 
 
 Prism never replaces a file it has already saved.
 
+## Screen sharing
+
+When you share your screen with sound, the other side gets the original as well as Prism's mix: macOS lets Prism silence the original at your speakers, but not in what other apps record. With Apple Music, turn on Keep Music's Original Out of Screen Sharing in the ⋯ menu before you share. Prism then holds Music's own volume almost at zero and makes up for it, so you hear no difference and the original all but disappears from the recording. Turning it off, or quitting Prism, puts Music's volume back.
+
+This doesn't work with other apps yet.
+
 ## Good to know
 
 - Prism works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, any other app you pick with Choose App… in the source menu, or every sound your Mac makes with All Mac Audio.
