@@ -119,6 +119,7 @@ struct LyricsPane: View {
                      stageConfiguration: MelismaStageConfiguration(isPlaying: lyrics.isPlaying, lyricsFrame: words),
                      artwork: lyrics.artwork)
             .onLineTap { lyrics.play(from: $0.seekTime, in: model) }
+            .onUserScroll { _ in lyrics.scrolled() }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .overlay(alignment: .trailing) {
                 if lyrics.notFound {

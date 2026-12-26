@@ -42,6 +42,8 @@ final class Lyrics {
     @ObservationIgnored private var installed: (id: String?, source: FoundLyrics.Source?)
     /// A line was clicked and the player hasn't moved yet.
     @ObservationIgnored private var clicked: Date?
+    /// Waiting to go back to the line being heard.
+    @ObservationIgnored private var goingBack: Task<Void, Never>?
 
     /// Runs for as long as something needs the lyrics, on screen or for counting in: nothing is looked up otherwise.
     func follow(_ model: PrismModel) async {
@@ -72,6 +74,16 @@ final class Lyrics {
         clicked = Date()
         controller.synchronize(time: seconds, playing: false, seek: true, motion: .cascade)
         model.nowPlaying.seek(to: seconds + (heard?.delay ?? 0))
+    }
+
+    /// Someone is looking through the words. Once they've left them alone for a while, the line being heard comes
+    /// back. MelismaKit would do that itself, but not while the pointer is over the words, as it is after scrolling.
+    func scrolled() {
+        goingBack?.cancel()
+        goingBack = Task {
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { controller.followCurrentLyrics() }
+        }
     }
 
     private func update(_ model: PrismModel) {
