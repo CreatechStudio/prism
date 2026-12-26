@@ -9,6 +9,8 @@ struct MainWindow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How much of the lyrics shows; nil until the window has appeared.
     @State private var opened: CGFloat?
+    /// Light or dark, as the Mac is. Going back to nil instead would leave what's in the window dark.
+    @State private var system: ColorScheme?
 
     private var target: CGFloat {
         showsLyrics && model.nowPlaying.supportsTransport && !model.showsSetup ? LyricsPane.width : 0
@@ -18,8 +20,6 @@ struct MainWindow: View {
         let width = opened ?? target, shown = width / LyricsPane.width
         // One panel either way, so opening the lyrics doesn't start it afresh.
         PrismPanel(model: model)
-            // White text on the dark backdrop, from when that's more there than not.
-            .transformEnvironment(\.colorScheme) { if shown > 0.5 { $0 = .dark } }
             .background {
                 if width > 0 {
                     // Blurred, and dark enough to read the panel on any cover.
@@ -38,6 +38,12 @@ struct MainWindow: View {
                         .opacity(shown)
                         .environment(\.colorScheme, .dark)
                 }
+            }
+            // White text on the dark backdrop, from when that's more there than not. The whole window turns dark,
+            // not just the panel, or a popover would get the white text and keep its light background.
+            .preferredColorScheme(shown > 0.5 ? .dark : system)
+            .onReceive(NSApp.publisher(for: \.effectiveAppearance)) {
+                system = $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
             }
             .task(id: target) { await slide(to: target) }
     }
