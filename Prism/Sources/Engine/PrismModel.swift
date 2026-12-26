@@ -870,17 +870,15 @@ final class PrismModel {
 
     // MARK: Launch at login
 
-    /// macOS keeps this, not Prism, so SwiftUI has to be told when it changes or the menu keeps its old tick.
-    var launchesAtLogin: Bool {
-        get {
-            access(keyPath: \.launchesAtLogin)
-            return SMAppService.mainApp.status == .enabled
-        }
-        set {
-            withMutation(keyPath: \.launchesAtLogin) {
-                try? newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-            }
-        }
+    /// macOS keeps this, not Prism, and takes about 25 ms to answer. So it's asked now and then, never while
+    /// drawing: the menu is rebuilt on every step of a fader drag.
+    private(set) var launchesAtLogin = false
+
+    func refreshLaunchesAtLogin() { launchesAtLogin = SMAppService.mainApp.status == .enabled }
+
+    func setLaunchesAtLogin(_ on: Bool) {
+        try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+        refreshLaunchesAtLogin()
     }
 }
 

@@ -62,6 +62,11 @@ struct PrismPanel: View {
         .onAppear {
             MeterHub.shared.engine = model.engine
             model.refreshSources()
+            model.refreshLaunchesAtLogin()
+        }
+        // It may have been changed in System Settings meanwhile.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshLaunchesAtLogin()
         }
         .onChange(of: model.engine === nil) { MeterHub.shared.engine = model.engine }
     }
@@ -532,7 +537,7 @@ private struct Footer: View {
                 CheckForUpdatesButton()
                 ReportProblemButton()
                 Divider()
-                Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.launchesAtLogin = $0 }))
+                Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
                 Toggle("Show in Menu Bar", isOn: $showsMenuBarIcon)
                 Toggle("Hide Dock Icon When Window Is Closed", isOn: $hidesDockIcon)
                     .disabled(!showsMenuBarIcon)
