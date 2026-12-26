@@ -38,13 +38,18 @@ nonisolated final class StreamResampler {
         guard let converted = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: capacity) else { return [] }
         nonisolated(unsafe) var supplied = false
         var error: NSError?
-        converter.convert(to: converted, error: &error) { _, status in
-            if supplied { status.pointee = .noDataNow; return nil }
-            supplied = true
-            status.pointee = .haveData
-            return buffer
+        var result = [[Float]](repeating: [], count: channels)
+        // Until there's no more: after blocks of different lengths some is left inside, and it loses what it can't hold.
+        var status = AVAudioConverterOutputStatus.haveData
+        while status == .haveData {
+            status = converter.convert(to: converted, error: &error) { _, status in
+                if supplied { status.pointee = .noDataNow; return nil }
+                supplied = true
+                status.pointee = .haveData
+                return buffer
+            }
+            for c in 0..<channels { result[c] += UnsafeBufferPointer(start: converted.floatChannelData![c], count: Int(converted.frameLength)) }
         }
-        let count = Int(converted.frameLength)
-        return (0..<channels).map { Array(UnsafeBufferPointer(start: converted.floatChannelData![$0], count: count)) }
+        return result
     }
 }

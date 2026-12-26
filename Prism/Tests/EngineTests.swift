@@ -269,4 +269,21 @@ import Testing
         try handle.truncate(atOffset: UInt64(seconds * 44_100 * 8))
         try handle.close()
     }
+
+    /// The worker takes whatever has come in, which is more after a slow chunk.
+    @Test func resamplingLosesNothingHoweverTheSoundArrives() throws {
+        let resampler = try #require(StreamResampler(from: 48_000, to: 44_100, channels: 2))
+        var fed = 0, out: [Float] = []
+        for i in 0..<240 {
+            let count = (i * 7 % 20 + 1) * 512
+            let block = (0..<count).map { Float(0.5 * sin(Double(fed + $0) * 0.05)) }
+            out += resampler.process([block, block])[0]
+            fed += count
+        }
+        // It keeps a little for the next block, but no more as time goes by.
+        #expect(Double(fed) * 44_100 / 48_000 - Double(out.count) < 4_096)
+        // In a steady tone, each sample follows from the two before it.
+        let turn = Float(2 * cos(0.05 * 48_000 / 44_100))
+        #expect((2_000 ..< out.count - 1).allSatisfy { abs(out[$0 + 1] + out[$0 - 1] - turn * out[$0]) < 0.002 })
+    }
 }
