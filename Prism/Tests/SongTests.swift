@@ -99,11 +99,11 @@ struct SongTests {
         func found(_ source: AudioSource, ignoring ignored: [String] = [], open: [AudioTool]) -> AudioTool? {
             AudioTool.inTheWay(of: source, open: Set(open.map(\.bundleID)), ignoring: ignored)
         }
-        #expect(found(.spotify, open: []) == nil)
-        #expect(found(.spotify, open: [fineTune]) == fineTune)
+        #expect(found(.music, open: []) == nil)
+        #expect(found(.music, open: [fineTune]) == fineTune)
         #expect(found(.system, open: [soundSource, fineTune]) == soundSource)
         #expect(found(.system, ignoring: [soundSource.bundleID], open: [soundSource, fineTune]) == fineTune)
-        #expect(found(.spotify, ignoring: [fineTune.bundleID], open: [fineTune]) == nil)
+        #expect(found(.music, ignoring: [fineTune.bundleID], open: [fineTune]) == nil)
         #expect(found(.file(URL(filePath: "/song.m4a")), open: [fineTune]) == nil)
     }
 

@@ -56,7 +56,7 @@ final class PrismModel {
             }
         }
     }
-    private(set) var source = AudioSource.spotify
+    private(set) var source = AudioSource.music
     private(set) var sources: [AudioSource] = []
     var mode: LatencyMode = LatencyMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .balanced {
         didSet {

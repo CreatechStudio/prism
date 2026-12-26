@@ -11,8 +11,7 @@ struct AudioSource: Identifiable, Hashable {
     /// Set for a local audio file, which Unsung plays itself instead of tapping an app.
     var file: URL?
 
-    static let spotify = AudioSource(id: NowPlaying.spotify, name: "Spotify", target: .apps([NowPlaying.spotify]),
-                                     bundleID: NowPlaying.spotify)
+    static let music = app(bundleID: NowPlaying.music, name: String(localized: "Music"))
     static let system = AudioSource(id: "system", name: String(localized: "All Mac Audio"), target: .system, bundleID: nil)
 
     static func file(_ url: URL) -> AudioSource {
