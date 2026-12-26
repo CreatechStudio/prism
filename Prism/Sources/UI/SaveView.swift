@@ -33,13 +33,13 @@ private struct SaveOptions: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.source.file == nil ? "Save Songs" : "Save This File As").font(.headline)
             if model.source.file == nil {
-                Picker("Save", selection: Binding(get: { model.saving }, set: { model.save($0) })) {
+                Picker("Save for", selection: Binding(get: { model.saving }, set: { model.save($0) })) {
                     Text("Off").tag(SongRecorder.Scope.off)
                     Text("Every Song").tag(SongRecorder.Scope.every)
                     Text("Just This One").tag(thisOne)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                // A menu, because three segments don't fit this width and some Macs won't squeeze them.
+                .pickerStyle(.menu)
             }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(model.presets) { version in
