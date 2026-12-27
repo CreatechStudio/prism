@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.16</title>
+      <pubDate>Sun, 27 Dec 2026 17:57:18 GMT</pubDate>
+      <sparkle:version>18</sparkle:version>
+      <sparkle:shortVersionString>1.1.16</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Unsung 1.1.16 adds a microphone for meetings, so the others hear your mix and not the original as well.</p><ul><li>Turn on Offer a Microphone for Meetings in the ⋯ menu, then choose Unsung Microphone in the meeting. It carries your voice and Unsung&#x27;s mix, whichever app you play from. Share your screen without its sound, or the original goes along again.</li><li>Your Microphone, in the same menu, chooses which of your microphones it uses. macOS asks for permission the first time, and Unsung only listens while an app is using Unsung Microphone.</li><li>On speakers, Unsung takes its own music out of what your microphone hears. Headphones still work better.</li><li>If the meeting app has a setting for music or original sound, turn it on, or it may remove the music as noise. If it asks to record your Mac&#x27;s audio, allow it: without that, the microphone is silent.</li><li>With All Mac Audio, the meeting app is left out while it uses Unsung Microphone, so nobody hears themselves. The music stops for a few seconds when you join.</li><li>From the menu bar&#x27;s panel, the lyrics now open in a window of their own. The faders in its corner bring in the rest.</li><li>Right-click the menu bar icon to open the main window.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.16/Unsung-1.1.16.zip" type="application/octet-stream" sparkle:edSignature="5XX55dPXFrdvEVVygVq8nuFF1hso3PV2cSTadkUd+cFV+N+LWrSGO7vFOmu/VTKiYHC94jEIx3hnkWcv+jJ8CQ==" length="13553242"/>
+    </item>
+    <item>
       <title>Unsung 1.1.15</title>
       <pubDate>Sun, 27 Dec 2026 01:03:39 GMT</pubDate>
       <sparkle:version>17</sparkle:version>
