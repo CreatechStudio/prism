@@ -2511,34 +2511,34 @@
         }
       }
     },
-    "Unsung can't tell which song %@ is playing, so it saves each stretch of sound under the time it started." : {
+    "Unsung can't be sure where %@'s songs begin and end, so it saves each stretch of sound under the time it started." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unsung 无法得知“%@”在播放哪首歌，因此会按开始时间保存每一段声音。"
+            "value" : "Unsung 无法确定“%@”的每首歌从哪里开始、到哪里结束，所以会把每段连续的声音按开始时间保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unsung 無法得知「%@」在播放哪首歌，因此會按開始時間儲存每一段聲音。"
+            "value" : "Unsung 無法確定「%@」的每首歌從哪裡開始、到哪裡結束，所以會把每段連續的聲音按開始時間儲存。"
           }
         }
       }
     },
-    "Unsung can't tell which song %@ is playing, so it saves until the sound stops, then turns saving off." : {
+    "Unsung can't be sure where %@'s songs begin and end, so it saves until the sound stops, then turns saving off." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unsung 无法得知“%@”在播放哪首歌，因此会一直保存到声音停止，然后关闭保存。"
+            "value" : "Unsung 无法确定“%@”的每首歌从哪里开始、到哪里结束，所以会一直保存到声音停止，然后关闭保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unsung 無法得知「%@」在播放哪首歌，因此會一直儲存到聲音停止，然後關閉儲存。"
+            "value" : "Unsung 無法確定「%@」的每首歌從哪裡開始、到哪裡結束，所以會一直儲存到聲音停止，然後關閉儲存。"
           }
         }
       }
@@ -4027,6 +4027,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unsung 從頭到尾聽完「%@」後就會儲存它，然後關閉儲存。"
+          }
+        }
+      }
+    },
+    "Keep Window on Top" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗口置顶"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視窗置頂"
+          }
+        }
+      }
+    },
+    "Stop Keeping Window on Top" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消窗口置顶"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消視窗置頂"
+          }
+        }
+      }
+    },
+    "Show Only Lyrics While on Top" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置顶时只显示歌词"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置頂時只顯示歌詞"
+          }
+        }
+      }
+    },
+    "Window Options" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗口选项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視窗選項"
+          }
+        }
+      }
+    },
+    "Hide Controls" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起控制区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收合控制區"
+          }
+        }
+      }
+    },
+    "Show Controls" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开控制区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開控制區"
           }
         }
       }

@@ -6,6 +6,9 @@ nonisolated let prismLog = Logger(subsystem: "com.createchstudio.prism", categor
 
 /// Follows Spotify and Apple Music through the notifications they broadcast, so the pipeline can
 /// hold on pause (instant, no latency on resume) and drop stale audio on a skip or seek.
+///
+/// Other apps are followed through `SystemPlayer`, for their songs' names, covers and lyrics. What they say is too
+/// loose for the rest: another tab may be heard while a browser's song is paused, so nothing is held or dropped.
 @Observable
 final class NowPlaying {
     struct Track: Equatable {
@@ -27,15 +30,13 @@ final class NowPlaying {
     private(set) var automationDenied = false
     /// The app the notifications should come from (the tapped app). Changing it forgets the last
     /// app's track, so the header and the pause hold never show or act on another app's state.
-    var bundleID: String? {
-        didSet {
-            guard bundleID != oldValue else { return }
-            track = nil
-            isPlaying = false
-            position = nil
-            automationDenied = false
-        }
-    }
+    private(set) var bundleID: String?
+    /// True while the songs come from `SystemPlayer`.
+    private(set) var followsSystem = false
+    /// The app that's playing, which with All Mac Audio can be any.
+    private(set) var player: String?
+    @ObservationIgnored private let system = SystemPlayer()
+    @ObservationIgnored private var forgetting: Task<Void, Never>?
     var onEvent: ((Event) -> Void)?
     /// A song started (or Unsung found one already playing), this many seconds in.
     var onSong: ((Track, Double) -> Void)?
@@ -52,6 +53,7 @@ final class NowPlaying {
     static let music = "com.apple.Music"
 
     init() {
+        system.onReport = { [weak self] in self?.receive($0) }
         let center = DistributedNotificationCenter.default()
         for (name, app) in [("com.spotify.client.PlaybackStateChanged", Self.spotify), ("com.apple.Music.playerInfo", Self.music)] {
             observers.append(center.addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] note in
@@ -61,11 +63,74 @@ final class NowPlaying {
         }
     }
 
+    /// Spotify and Music say exactly what they're doing, and do as they're told.
     var supportsTransport: Bool { bundleID == Self.spotify || bundleID == Self.music }
+    /// Whether this source's songs can be known at all, and so have lyrics.
+    var followsSongs: Bool { supportsTransport || followsSystem }
+    /// Whether there's something to play, pause and skip.
+    var canControl: Bool { supportsTransport || followsSystem && track != nil }
+
+    func listen(to source: AudioSource) {
+        let changed = bundleID != source.bundleID
+        bundleID = source.bundleID
+        let follows = !supportsTransport && (source.target == .system || source.bundleID != nil)
+        if changed || follows != followsSystem {
+            forget()
+            automationDenied = false
+        }
+        player = supportsTransport ? bundleID : nil
+        followsSystem = follows
+        // Afresh, because it only speaks when something changes.
+        system.stop()
+        if follows { system.start() }
+    }
+
+    private func forget() {
+        forgetting?.cancel()
+        forgetting = nil
+        track = nil
+        isPlaying = false
+        position = nil
+    }
+
+    /// Another app has something to say. Only one is heard about at a time: the last to start playing.
+    func receive(_ report: SystemPlayer.Report) {
+        guard followsSystem else { return }
+        guard bundleID.map(report.isFrom) ?? true, let title = report.title, !title.isEmpty else {
+            // It may only be between songs, or drowned out by a notification.
+            if track != nil, forgetting == nil {
+                forgetting = Task {
+                    try? await Task.sleep(for: .seconds(5))
+                    if !Task.isCancelled { forget() }
+                }
+            }
+            return
+        }
+        forgetting?.cancel()
+        forgetting = nil
+        player = report.parent ?? report.app
+        reporter = report.app
+        let artist = report.artist ?? "", id = "\(report.app ?? "")\n\(title)\n\(artist)", isNew = track?.id != id
+        if let artwork = report.artwork {
+            let file = Self.covers.appendingPathComponent(UUID().uuidString)
+            if (try? artwork.write(to: file)) != nil { artworkCache[id] = file }
+        }
+        let expected = isNew ? 0 : predictedPosition() ?? 0
+        isPlaying = report.playing
+        position = report.elapsedtime ?? expected
+        positionStamp = report.elapsedtime == nil ? Date() : Date(timeIntervalSince1970: report.timestamp)
+        let new = Track(id: id, title: title, artist: artist, album: report.album ?? "", duration: report.duration.flatMap { $0 > 0 ? $0 : nil },
+                        artwork: artworkCache[id])
+        if track != new { track = new }
+        if isNew { onSong?(new, position ?? 0) }
+    }
+
+    /// Whom to send commands: `player`, or the helper it plays through.
+    @ObservationIgnored private var reporter: String?
 
     /// Shows a local file's details, or clears them (nil).
     func show(file track: Track?) {
-        guard !supportsTransport else { return }
+        guard !followsSongs else { return }
         self.track = track
     }
 
@@ -79,6 +144,8 @@ final class NowPlaying {
 
     func promoShow(title: String, artist: String, album: String, artwork: URL) {
         promoLocked = true
+        followsSystem = false
+        system.stop()
         bundleID = Self.spotify
         isPlaying = true
         track = Track(id: "promo", title: title, artist: artist, album: album, duration: nil, artwork: artwork)
@@ -222,6 +289,11 @@ final class NowPlaying {
 
     /// Asks the player app to do something (needs Automation permission the first time).
     func send(_ command: String) {
+        if followsSystem, let reporter {
+            let commands = ["playpause": "toggle", "next track": "next", "previous track": "previous"]
+            if let command = commands[command] { system.send(command, to: reporter) }
+            return
+        }
         guard let bundleID, supportsTransport else { return }
         let app = bundleID == Self.spotify ? "Spotify" : "Music"
         run("tell application \"\(app)\" to \(command)")
@@ -229,6 +301,14 @@ final class NowPlaying {
 
     /// Moves the player to `seconds` into the song.
     func seek(to seconds: Double) {
+        if followsSystem, let reporter, track != nil {
+            system.send("seek \(seconds)", to: reporter)
+            // If it doesn't go there, it says so in a moment.
+            onEvent?(.jumped)
+            position = seconds
+            positionStamp = Date()
+            return
+        }
         guard let bundleID, supportsTransport, let id = track?.id else { return }
         run("tell application \"\(bundleID == Self.spotify ? "Spotify" : "Music")\" to set player position to \(seconds)") { _ in
             let now = Date()

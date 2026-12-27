@@ -34,6 +34,7 @@ sign --preserve-metadata=entitlements "$SPARKLE/Versions/B/XPCServices/Downloade
 sign "$SPARKLE/Versions/B/Autoupdate"
 sign "$SPARKLE/Versions/B/Updater.app"
 sign "$SPARKLE"
+sign "$APP/Contents/Frameworks/libNowPlayingHelper.dylib"
 sign --entitlements Resources/Prism.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
 

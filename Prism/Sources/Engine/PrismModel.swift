@@ -115,15 +115,15 @@ final class PrismModel {
            let match = AudioSource.available().first(where: { $0.id == saved }) ?? (saved == "system" ? .system : nil) {
             source = match
         }
-        nowPlaying.bundleID = source.bundleID
         nowPlaying.onEvent = { [weak self] event in self?.handle(event) }
         nowPlaying.onSong = { [weak self] track, position in
             guard let self else { return }
-            engine?.mark(Song(track), position: position)
+            if nowPlaying.supportsTransport { engine?.mark(Song(track), position: position) }
             if clickedSong?.isSame(as: Song(track)) != true { nextSongHeard = engine?.clock.fed ?? 0 }
             clickedSong = Song(track)
             saver.songStarted(Song(track), at: position)
         }
+        nowPlaying.listen(to: source)
         nowPlaying.refresh()
         refreshSources()
     }
@@ -207,7 +207,7 @@ final class PrismModel {
         saver.sourceChanged()
         source = newSource
         metronome.newSong()
-        nowPlaying.bundleID = newSource.bundleID
+        nowPlaying.listen(to: newSource)
         nowPlaying.show(file: nil)
         filePosition = 0
         filePlaying = newSource.file != nil
@@ -225,7 +225,7 @@ final class PrismModel {
         panel.message = String(localized: "Choose an app to split")
         panel.prompt = String(localized: "Choose")
         NSApp.activate()
-        guard panel.runModal() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier,
+        guard panel.runOnTop() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier,
               id != Bundle.main.bundleIdentifier else { return }
         AudioSource.remember(bundleID: id)
         refreshSources()
@@ -244,7 +244,7 @@ final class PrismModel {
         panel.allowedContentTypes = [.audio]
         panel.message = String(localized: "Choose a song to split")
         NSApp.activate()
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runOnTop() == .OK, let url = panel.url else { return }
         open(url)
     }
 
@@ -477,7 +477,7 @@ final class PrismModel {
             }
             let engine = LiveEngine(tap: tap, separator: separator, plan: mode.plan, recorder: recorder)
             self.engine = engine
-            if let track = nowPlaying.track { engine.mark(Song(track), position: nowPlaying.predictedPosition() ?? .infinity) }
+            if nowPlaying.supportsTransport, let track = nowPlaying.track { engine.mark(Song(track), position: nowPlaying.predictedPosition() ?? .infinity) }
             engine.silenceOutput = debugSilent
             engine.setInputGain(musicVolume.gain)
             MeterHub.shared.engine = engine

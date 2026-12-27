@@ -30,14 +30,14 @@ Turn on Metronome under the stems, and Unsung finds the beat of whatever is play
 
 It can get a song wrong, most often by hearing it twice as fast or slow, or by starting the bar on another beat. The button beside it corrects that: the time signature, half or double tempo, and where the bar begins, all for the song that's playing, and the timing of the clicks for every song.
 
-In the same place, Count In the Singing has a voice count the last bar before the singing starts, and again after a long break: one, two, three, four, as musicians hear it in their earphones. It needs the song's timed lyrics, so it works with Spotify and Apple Music.
+In the same place, Count In the Singing has a voice count the last bar before the singing starts, and again after a long break: one, two, three, four, as musicians hear it in their earphones. It needs the song's timed lyrics, so it works wherever Unsung finds those.
 
 ## Saving songs
 
 Each time it opens, Unsung asks whether to save songs: every one, just this one, or none. To change that later, click the save button at the bottom of the panel, where you can also tick what to save: Instrumental, Karaoke, A Cappella, Rhythm or your own presets. Songs go to `Music/Unsung` (`Music/Prism` if that folder is already there), or a folder you choose, as Apple Lossless files in a folder per song.
 
 - **Spotify and Apple Music:** each song is saved under its title once Unsung has heard it from start to finish. A song you joined partway or skipped around in isn't saved; Just This One offers to start it over.
-- **Other apps:** Unsung can't tell which song is playing, so each stretch of sound is saved under the time it started.
+- **Other apps:** Unsung can't be sure where a song begins and ends, so each stretch of sound is saved under the time it started.
 - **Audio files:** drop a file on the window, or choose Open Audio File… in the source menu, to play it through Unsung, and Save Now to split the whole file at once.
 
 Tick Add the Metronome to save them with the clicks, and with the counting if that's on, as files of their own with `+ Metronome` in their names. Corrections you make while a song plays count for all of it.
@@ -49,7 +49,15 @@ Unsung never replaces a file it has already saved.
 Unsung plays a few seconds behind, so the lyrics in Music run ahead of what you hear. Click the speech bubble at the top of the panel for lyrics that keep time with Unsung, beside it in the window. Click a line to jump to it. If you scroll away without clicking, they go back to the line you're hearing after a few seconds.
 
 - **Apple Music:** Unsung shows Apple's own lyrics, timed to the word, once Music has fetched them. If they don't appear, open the lyrics in Music.
-- **Spotify, or when Apple's aren't there:** the lyrics come from [LRCLIB](https://lrclib.net), a public collection. An ⓘ in the corner says so, because the words or their timing may be wrong.
+- **Other apps, or when Apple's aren't there:** the lyrics come from [LRCLIB](https://lrclib.net), a public collection. An ⓘ in the corner says so, because the words or their timing may be wrong.
+
+This works with any app that tells macOS what it's playing, as most music apps and browsers do: if Control Center shows the song, so does Unsung, with its cover and buttons to pause and skip. For a video, Unsung finds the song in the title, and allows for a few seconds' difference in length. When several apps play at once, macOS only says what the last one to start is playing.
+
+With the lyrics open, click the faders in the window's top corner to put the controls away. The song's cover takes their place, and the same button brings them back.
+
+## Keeping the window on top
+
+Click the pin in the window's top corner to keep the window above other apps, and again to let it go. In the menu beside it, tick Show Only Lyrics While on Top to leave just the lyrics while it's pinned; unpin it to get the rest back.
 
 ## Screen sharing
 
@@ -60,7 +68,7 @@ This doesn't work with other apps yet.
 ## Good to know
 
 - Unsung works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, any other app you pick with Choose App… in the source menu, or every sound your Mac makes with All Mac Audio.
-- It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. With the lyrics or the metronome's options open, or while it counts in the singing, Unsung may send LRCLIB a song's title, artist, album and length to look them up. It checks for updates once a day.
+- It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. With the lyrics or the metronome's options open, or while it counts in the singing, Unsung may send LRCLIB a song's title, artist, album and length to look them up. In a browser, that's the title of whatever video is playing, unless it's 20 minutes or longer. It checks for updates once a day.
 - It plays a few seconds behind the original: about 2 seconds (Responsive), 4 (Balanced) or 8 (Studio).
 - Closing the window leaves Unsung playing from the menu bar. To clear it from the Dock as well, turn on Hide Dock Icon When Window Is Closed in the ⋯ menu; Open Window in the same menu brings both back.
 - Unsung is in English and Chinese, Simplified and Traditional, and follows the Mac's language. Saved files keep their English names, so Unsung finds them again in any language.

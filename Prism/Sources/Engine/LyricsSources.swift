@@ -124,7 +124,29 @@ nonisolated enum LRCLIB {
         return FoundLyrics(document: document, source: .lrclib)
     }
 
-    private static func off(_ entry: Entry, _ song: Song) -> Double { abs((entry.duration ?? 0) - (song.duration ?? 0)) }
+    /// Looks for a song whose name may be a video's: with the artist in the title, "Official Video", or in two languages.
+    @concurrent static func find(video song: Song) async -> FoundLyrics? {
+        // Not a song, so LRCLIB needn't know about it.
+        guard (song.duration ?? 0) < 1200 else { return nil }
+        let video = VideoTitle(song)
+        var best: Entry?
+        for query in video.queries {
+            guard !Task.isCancelled else { return nil }
+            let entries: [Entry] = await ask("search", ["q": query]) ?? []
+            // A video can be a little longer than the song.
+            let fitting = entries.filter { $0.syncedLyrics != nil && off($0, song) < 10 && video.names($0.trackName, by: $0.artistName) }
+            best = ([best].compactMap(\.self) + fitting).min { off($0, song) < off($1, song) }
+            if let best, off(best, song) < 3 { break }
+        }
+        guard let text = best?.syncedLyrics, let document = try? LyricsPipeline(.playback).process(text).document,
+              !document.isEmpty else { return nil }
+        return FoundLyrics(document: document, source: .lrclib)
+    }
+
+    private static func off(_ entry: Entry, _ song: Song) -> Double {
+        guard let theirs = entry.duration, let ours = song.duration else { return 0 }
+        return abs(theirs - ours)
+    }
 
     private static func ask<Answer: Decodable>(_ method: String, _ details: [String: String]) async -> Answer? {
         let url = URL(string: "https://lrclib.net/api/\(method)")!.appending(queryItems: details.map { URLQueryItem(name: $0, value: $1) })
@@ -132,6 +154,66 @@ nonisolated enum LRCLIB {
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? JSONDecoder().decode(Answer.self, from: data)
     }
+}
+
+/// The song in a video's title, such as "周杰倫 Jay Chou【晴天 Sunny Day】-Official Music Video".
+nonisolated struct VideoTitle {
+    /// What to search for, best first. LRCLIB needs every word to match, and takes the two ways of writing Chinese for
+    /// different words.
+    let queries: [String]
+    /// All that's known, to check answers against.
+    private let words: String
+
+    init(_ song: Song) {
+        let title = Self.withoutNoise(song.title)
+        let artist = song.artist.replacing(/(?i)( - topic|vevo|official|官方频道|官方頻道)\s*$/, with: "")
+        words = Self.words(title + " " + artist)
+        let ours = title.split(separator: " ").map(String.init)
+        let all = ours + artist.split(separator: " ").map(String.init).filter { part in !ours.contains { $0.caseInsensitiveCompare(part) == .orderedSame } }
+        func isChinese(_ word: String) -> Bool { word.unicodeScalars.contains(where: Self.standsAlone) }
+        let chinese = all.filter(isChinese), other = all.filter { !isChinese($0) }
+        var queries: [String] = []
+        for words in [all, ours] + (chinese.isEmpty || other.isEmpty ? [] : [chinese, other]) {
+            let query = words.joined(separator: " ")
+            for query in [query, Self.simplified(query)] where !query.isEmpty && !queries.contains(query) { queries.append(query) }
+        }
+        self.queries = queries
+    }
+
+    /// Whether the title and the artist, or one of several, are both there.
+    func names(_ title: String, by artist: String) -> Bool {
+        func has(_ name: some StringProtocol) -> Bool {
+            let name = Self.words(String(name))
+            return !name.allSatisfy(\.isWhitespace) && words.contains(name)
+        }
+        return has(Self.withoutNoise(title)) && (has(artist) || artist.split(separator: /[,&\/、;]|(?i)\bfeat\b/).contains { has($0) })
+    }
+
+    /// Without what's about the video, or punctuation.
+    private static func withoutNoise(_ title: String) -> String {
+        let noise = /(?i)\b(official|music video|lyrics?|lyric video|video|audio|visuali[sz]er|m\/?v|hd|hq|4k|1080p)\b|官方|完整版|高清|高音质|高音質|无损|無損|动态歌词|動態歌詞|歌词版|歌詞版|歌词|歌詞|字幕/
+        return String(title.prefix { !"|｜".contains($0) })
+            .replacing(/[(\[（［【]([^)\]）］】]*)[)\]）］】]/) { $0.1.contains(noise) ? " " : " \($0.1) " }
+            .replacing(noise, with: " ")
+            .map { $0.isLetter || $0.isNumber || "'’".contains($0) ? String($0) : " " }.joined()
+            .split(separator: " ").joined(separator: " ")
+    }
+
+    /// Plain words with a space on both sides of each, so that "one" isn't found in "someone". A Chinese or Japanese
+    /// character counts as a word.
+    private static func words(_ text: String) -> String {
+        var words = " "
+        for scalar in simplified(text).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).unicodeScalars {
+            if standsAlone(scalar) { words += " \(scalar) " } else { words += CharacterSet.alphanumerics.contains(scalar) ? String(scalar) : "'’".unicodeScalars.contains(scalar) ? "" : " " }
+        }
+        return " " + words.split(separator: " ").joined(separator: " ") + " "
+    }
+
+    private static func standsAlone(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.properties.isIdeographic || (0x3040...0x30FF).contains(scalar.value) || (0xAC00...0xD7AF).contains(scalar.value)
+    }
+
+    private static func simplified(_ text: String) -> String { text.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? text }
 }
 
 nonisolated private extension Song {

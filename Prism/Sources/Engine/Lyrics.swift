@@ -6,7 +6,7 @@ import MelismaKit
 final class Lyrics {
     /// What's known about one song. The next one is looked up while the last is still being heard.
     private struct Entry {
-        let track: NowPlaying.Track
+        var track: NowPlaying.Track
         var lyrics: FoundLyrics?
         var isAtmos = false
         /// How far the song runs behind the times in the lyrics.
@@ -26,6 +26,7 @@ final class Lyrics {
     @ObservationIgnored let controller = LyricsController()
 
     private var heard: Entry? { heardID.flatMap { entries[$0] } }
+    var track: NowPlaying.Track? { heard?.track }
     var artwork: CGImage? { heard?.artwork }
     /// Where the lyrics on screen are from; nil when there are none.
     var source: FoundLyrics.Source? { heard?.lyrics?.source }
@@ -94,6 +95,7 @@ final class Lyrics {
             return
         }
         look(for: track, in: player)
+        if entries[track.id]?.track != track { entries[track.id]?.track = track }   // browsers say it bit by bit
         if player.isPlaying { entries[track.id]?.isAtmos = player.atmosID == track.id }
         if let url = track.artwork { loadArtwork(url, for: track.id) }
         if engine !== model.engine {
@@ -107,16 +109,17 @@ final class Lyrics {
             return
         }
         let clock = engine.clock
-        timeline.update(song: track.id, position: position, playing: player.isPlaying, fed: clock.fed)
+        timeline.update(song: track.id, position: position, playing: player.isPlaying, fed: clock.fed, held: player.supportsTransport)
         if player.isPlaying {
             let delay = entries[track.id]?.delay ?? 0
             engine.expectSinging(at: (entries[track.id]?.lyrics?.singing ?? []).map { $0 + delay }, position: position)
         }
         guard let now = timeline.heard(clock.heard) else { return }
+        let isPaused = timeline.isPaused(at: clock.heard)
         heardID = now.song
-        show(at: now.position, playing: engine.stats.playing)
+        show(at: now.position, playing: engine.stats.playing && !isPaused)
         let place = now.position - (heard?.delay ?? 0)
-        engine.expectSinging(in: singing.first { $0 > place }.map { $0 - place })
+        engine.expectSinging(in: isPaused ? nil : singing.first { $0 > place }.map { $0 - place })
     }
 
     private func show(at position: Double, playing: Bool) {
@@ -141,9 +144,13 @@ final class Lyrics {
         searchID = track.id
         entries = entries.filter { $0.key == heardID || $0.key == track.id }
         if entries[track.id] == nil { entries[track.id] = Entry(track: track) }
-        let song = Song(track), fromMusic = player.bundleID == NowPlaying.music
+        let fromMusic = player.player == NowPlaying.music, exact = player.supportsTransport
         search = Task {
             var tries = 0
+            // By then the rest of what's known about it has come in, and nobody is asked about songs skipped past.
+            if !exact { try? await Task.sleep(for: .seconds(1)) }
+            guard !Task.isCancelled, let track = entries[track.id]?.track else { return }
+            let song = Song(track)
             while !Task.isCancelled, entries[track.id]?.lyrics?.source != .apple {
                 if fromMusic, let found = await AppleLyrics.find(song) {
                     entries[track.id]?.lyrics = found
@@ -152,7 +159,8 @@ final class Lyrics {
                 // Music fetches its lyrics as the song starts, so it gets a moment before anyone else is asked.
                 // After that Unsung keeps looking: opening the lyrics in Music brings Apple's own.
                 if entries[track.id]?.searched == false, tries >= 2 || !fromMusic {
-                    let found = await LRCLIB.find(song, album: track.album)
+                    var found = await LRCLIB.find(song, album: track.album)
+                    if found == nil, !exact { found = await LRCLIB.find(video: song) }
                     guard !Task.isCancelled else { return }
                     entries[track.id]?.lyrics = found
                     entries[track.id]?.searched = true
@@ -170,12 +178,12 @@ final class Lyrics {
         Task { entries[id]?.artwork = await Self.image(at: url) }
     }
 
-    /// The backdrop is a blur, so a small copy is plenty.
+    /// Large enough for the cover beside the lyrics. The backdrop is a blur, and needs less.
     @concurrent nonisolated private static func image(at url: URL) async -> CGImage? {
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                                              kCGImageSourceThumbnailMaxPixelSize: 512] as CFDictionary)
+                                                              kCGImageSourceThumbnailMaxPixelSize: 640] as CFDictionary)
     }
 }
 
@@ -188,6 +196,8 @@ nonisolated struct LyricsTimeline {
         let start: Double
         /// Position in the song, less how much had come in.
         var offset: Double
+        /// Where it's paused, if silence comes in from there.
+        var end: Double?
     }
 
     private var stretches: [Stretch] = []
@@ -199,10 +209,12 @@ nonisolated struct LyricsTimeline {
         restart = fed
     }
 
-    /// The player is `position` seconds into `song`, with `fed` seconds of sound come in.
-    mutating func update(song: String, position: Double, playing: Bool, fed: Double) {
+    /// The player is `position` seconds into `song`, with `fed` seconds of sound come in. Unless it's `held` while
+    /// paused, what comes in then is silence, and the song stays where it was.
+    mutating func update(song: String, position: Double, playing: Bool, fed: Double, held: Bool = true) {
         let offset = position - fed
         if let last = stretches.last, last.song == song, !playing || abs(offset - last.offset) < 1.5 {
+            stretches[stretches.count - 1].end = playing || held ? nil : position
             // The first word on where a song had got to can be a little out, and a better one arrives before
             // the sound is heard. While paused, the player's word is no better than it was.
             if playing, abs(offset - last.offset) > 0.05 { stretches[stretches.count - 1].offset = offset }
@@ -214,6 +226,12 @@ nonisolated struct LyricsTimeline {
 
     mutating func heard(_ seconds: Double) -> (song: String, position: Double)? {
         while stretches.count > 1, stretches[1].start <= seconds { stretches.removeFirst() }
-        return stretches.first.map { ($0.song, max(0, max(seconds, $0.start) + $0.offset)) }
+        return stretches.first.map { ($0.song, min($0.end ?? .infinity, max(0, max(seconds, $0.start) + $0.offset))) }
+    }
+
+    /// Whether what's heard is the silence after a pause.
+    mutating func isPaused(at seconds: Double) -> Bool {
+        guard let now = heard(seconds), let end = stretches[0].end else { return false }
+        return now.position >= end
     }
 }

@@ -103,7 +103,7 @@ private struct NowPlayingHeader: View {
                 SourceMenu(model: model)
             }
             Spacer(minLength: 8)
-            if model.nowPlaying.supportsTransport { LyricsButton(model: model) }
+            if model.nowPlaying.followsSongs { LyricsButton(model: model) }
             // A failed start shows as off, so turning it on is the retry.
             Toggle("Unsung", isOn: Binding(get: { model.isOn && !model.isFailed }, set: { model.setOn($0) }))
                 .toggleStyle(.switch)
@@ -122,7 +122,7 @@ private struct NowPlayingHeader: View {
         if let track = model.nowPlaying.track, !track.artist.isEmpty { return track.artist }
         if model.source.file != nil { return String(localized: "Audio file") }
         if model.source.target == .system { return String(localized: "Everything this Mac plays") }
-        // Only Spotify and Music say what they're playing; for other apps Unsung can't tell.
+        // Other apps may never say, so this doesn't claim that nothing is playing.
         return model.nowPlaying.supportsTransport ? String(localized: "Nothing playing") : String(localized: "Everything \(model.source.name) plays")
     }
 }
@@ -499,16 +499,8 @@ private struct Footer: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if model.nowPlaying.supportsTransport && !model.showsSetup {
-                HStack(spacing: 2) {
-                    TransportButton(symbol: "backward.fill", label: "Previous Track") { model.nowPlaying.send("previous track") }
-                    TransportButton(symbol: model.nowPlaying.isPlaying ? "pause.fill" : "play.fill",
-                                    label: model.nowPlaying.isPlaying ? "Pause" : "Play", large: true) {
-                        model.nowPlaying.send("playpause")
-                    }
-                    .keyboardShortcut(.space, modifiers: [])
-                    TransportButton(symbol: "forward.fill", label: "Next Track") { model.nowPlaying.send("next track") }
-                }
+            if model.nowPlaying.canControl && !model.showsSetup {
+                PlayerTransport(model: model)
             }
             if model.source.file != nil && !model.showsSetup {
                 HStack(spacing: 2) {
@@ -567,6 +559,23 @@ private struct Footer: View {
             .accessibilityLabel("More")
             .glassEffect(.regular.interactive(), in: .circle)
             .fixedSize()
+        }
+    }
+}
+
+/// Previous, play and next.
+struct PlayerTransport: View {
+    let model: PrismModel
+
+    var body: some View {
+        HStack(spacing: 2) {
+            TransportButton(symbol: "backward.fill", label: "Previous Track") { model.nowPlaying.send("previous track") }
+            TransportButton(symbol: model.nowPlaying.isPlaying ? "pause.fill" : "play.fill",
+                            label: model.nowPlaying.isPlaying ? "Pause" : "Play", large: true) {
+                model.nowPlaying.send("playpause")
+            }
+            .keyboardShortcut(.space, modifiers: [])
+            TransportButton(symbol: "forward.fill", label: "Next Track") { model.nowPlaying.send("next track") }
         }
     }
 }
@@ -769,6 +778,17 @@ extension View {
 private extension URL {
     var isAudioFile: Bool {
         isFileURL && (try? resourceValues(forKeys: [.contentTypeKey]))?.contentType?.conforms(to: .audio) == true
+    }
+}
+
+extension NSOpenPanel {
+    /// A pinned window would cover the panel while waiting for it, so it comes down meanwhile. Raising the panel
+    /// instead doesn't work: `runModal` sets its level again.
+    func runOnTop() -> NSApplication.ModalResponse {
+        let pinned = NSApp.windows.filter { $0.styleMask.contains(.titled) && $0.level > .normal }.map { ($0, $0.level) }
+        for (window, _) in pinned { window.level = .normal }
+        defer { for (window, level) in pinned { window.level = level } }
+        return runModal()
     }
 }
 

@@ -5,6 +5,7 @@ struct PrismApp: App {
     @State private var model = AppDelegate.model
     @AppStorage("showsMenuBarIcon") private var showsMenuBarIcon = true
     @AppStorage("hidesDockIcon") private var hidesDockIcon = false
+    @AppStorage("isPinned") private var isPinned = false
 
     /// The Dock icon only goes while the menu bar icon is there, so there's always a way back in.
     private var showsDockIcon: Bool {
@@ -20,6 +21,7 @@ struct PrismApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        .windowLevel(isPinned ? .floating : .normal)
         .defaultLaunchBehavior(.presented)
         .commands {
             CommandGroup(replacing: .newItem) {

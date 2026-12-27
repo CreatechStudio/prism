@@ -54,6 +54,12 @@ targets:
         product: MelismaFormats
       - package: MelismaKit
         product: MelismaStage
+      - target: NowPlayingHelper
+        embed: true
+        link: false
+        codeSign: true
+        copy:
+          destination: frameworks
     settings:
       groups: [Swift]
       base:
@@ -73,6 +79,19 @@ targets:
       configs:
         Debug:
           SWIFT_OPTIMIZATION_LEVEL: "-O"
+
+  # Runs inside the Mac's own perl; see SystemPlayer.swift.
+  NowPlayingHelper:
+    type: library.dynamic
+    platform: macOS
+    sources: [NowPlayingHelper]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.createchstudio.prism.nowplaying
+        PRODUCT_NAME: NowPlayingHelper
+        EXECUTABLE_PREFIX: lib
+        CLANG_ENABLE_OBJC_ARC: YES
+        SKIP_INSTALL: YES
 
   # Compiles the app's code in rather than running inside the app: a second Unsung would quit at once, or tap the music.
   PrismTests:
