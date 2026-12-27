@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.15</title>
+      <pubDate>Sun, 27 Dec 2026 01:03:39 GMT</pubDate>
+      <sparkle:version>17</sparkle:version>
+      <sparkle:shortVersionString>1.1.15</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Unsung 1.1.15 brings lyrics to every app that says what it&#x27;s playing, and gives you more ways to arrange the window.</p><ul><li>Lyrics, covers and the buttons to pause and skip now work with most music apps and browsers, not only Spotify and Apple Music. If Control Center shows the song, so does Unsung. For a video, it finds the song in the title.</li><li>To look lyrics up, Unsung may send LRCLIB the title of what&#x27;s playing. In a browser, that&#x27;s the title of the video. It only does so while the lyrics are open or the metronome is counting you in.</li><li>With the lyrics open, the new faders button puts the controls away and leaves the cover on the left and the lyrics on the right.</li><li>The new pin button keeps the window on top of other apps. The arrow beside it lets you show only the lyrics while it&#x27;s there.</li><li>Saving song by song still needs Spotify or Apple Music. For other apps, Unsung saves each stretch of sound.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.15/Unsung-1.1.15.zip" type="application/octet-stream" sparkle:edSignature="SJFW8fa5bdqODUZ2FCKoLt1mBpLZr0UGOf9kZsVtw9L72yn16JxdFBiyXqZyG90kVVe1VZUHt52ut87Cb6pTAA==" length="13482554"/>
+    </item>
+    <item>
       <title>Unsung 1.1.14</title>
       <pubDate>Sat, 26 Dec 2026 21:55:59 GMT</pubDate>
       <sparkle:version>16</sparkle:version>
