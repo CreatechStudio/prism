@@ -51,6 +51,33 @@ nonisolated enum AudioObjects {
         value(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice, default: AudioDeviceID(0))
     }
 
+    static var defaultInputDevice: AudioDeviceID {
+        value(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultInputDevice, default: AudioDeviceID(0))
+    }
+
+    /// `kAudioObjectUnknown` if there's no such device.
+    static func device(withUID uid: String) -> AudioDeviceID {
+        var address = address(kAudioHardwarePropertyTranslateUIDToDevice)
+        var uid = uid as CFString, device = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        withUnsafeMutablePointer(to: &uid) {
+            _ = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                           UInt32(MemoryLayout<CFString>.size), $0, &size, &device)
+        }
+        return device
+    }
+
+    /// The Mac's taps, except other processes' private ones.
+    static var taps: [(AudioObjectID, CATapDescription)] {
+        list(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyTapList).compactMap { tap in
+            var address = address(kAudioTapPropertyDescription), description: Unmanaged<CATapDescription>?
+            var size = UInt32(MemoryLayout<Unmanaged<CATapDescription>?>.size)
+            guard AudioObjectGetPropertyData(tap, &address, 0, nil, &size, &description) == noErr,
+                  let description = description?.takeRetainedValue() else { return nil }
+            return (tap, description)
+        }
+    }
+
     static func uid(_ device: AudioDeviceID) -> String? { string(device, kAudioDevicePropertyDeviceUID) }
     static func name(_ device: AudioDeviceID) -> String? { string(device, kAudioObjectPropertyName) }
 
@@ -66,14 +93,32 @@ nonisolated enum AudioObjects {
     static func bundleID(ofProcess process: AudioObjectID) -> String? { string(process, kAudioProcessPropertyBundleID) }
     static func pid(ofProcess process: AudioObjectID) -> pid_t { value(process, kAudioProcessPropertyPID, default: pid_t(-1)) }
 
+    /// Unsung itself, or a process it started: the one behind the meeting microphone.
+    static func isOurs(_ process: AudioObjectID) -> Bool {
+        let pid = pid(ofProcess: process)
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        return pid == getpid() || (proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size && pid_t(info.pbi_ppid) == getpid())
+    }
+
     private static let responsiblePID: (@convention(c) (pid_t) -> pid_t)? =
         dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")   // RTLD_DEFAULT
             .map { unsafeBitCast($0, to: (@convention(c) (pid_t) -> pid_t).self) }
 
     /// The app a process works for. Many apps play through a helper with an unrelated bundle ID, such as WebKit's.
     static func responsibleBundleID(ofProcess process: AudioObjectID) -> String? {
-        guard let pid = responsiblePID?(pid(ofProcess: process)), pid > 0 else { return nil }
-        return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        NSRunningApplication(processIdentifier: owner(ofProcess: process))?.bundleIdentifier
+    }
+
+    /// The process of the app that `process` works for, or its own.
+    static func owner(ofProcess process: AudioObjectID) -> pid_t {
+        let pid = pid(ofProcess: process)
+        guard let owner = responsiblePID?(pid), owner > 0 else { return pid }
+        return owner
+    }
+
+    static func isRunningInput(_ process: AudioObjectID) -> Bool {
+        value(process, kAudioProcessPropertyIsRunningInput, default: UInt32(0)) != 0
     }
 
     static func isRunningOutput(_ process: AudioObjectID) -> Bool {

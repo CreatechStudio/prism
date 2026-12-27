@@ -33,12 +33,15 @@ nonisolated final class ProcessTap: @unchecked Sendable {
     /// Non-interleaved taps are copied here so the renderer sees one layout.
     private let scratch = UnsafeMutablePointer<Float>.allocate(capacity: 16_384)
 
-    /// Process objects matching `target`; empty when none of the apps has played audio yet.
-    static func processes(for target: TapTarget) -> [AudioObjectID] {
+    /// Process objects matching `target`; empty when none of the apps has played audio yet. For the whole Mac, the ones
+    /// to leave out: Unsung's own, and those of the `meetings` (`MeetingMicrophone.users`).
+    static func processes(for target: TapTarget, meetings: Set<pid_t> = []) -> [AudioObjectID] {
         if case .pids(let pids) = target {
             return AudioObjects.processes.filter { pids.contains(AudioObjects.pid(ofProcess: $0)) }
         }
-        guard case .apps(let bundleIDs) = target else { return [] }
+        guard case .apps(let bundleIDs) = target else {
+            return AudioObjects.processes.filter { AudioObjects.isOurs($0) || meetings.contains(AudioObjects.owner(ofProcess: $0)) }
+        }
         return AudioObjects.processes.filter { process in
             if let id = AudioObjects.bundleID(ofProcess: process),
                bundleIDs.contains(where: { id == $0 || id.hasPrefix($0 + ".") }) { return true }
@@ -61,8 +64,7 @@ nonisolated final class ProcessTap: @unchecked Sendable {
         case .apps, .pids:
             description = CATapDescription(processes: processes, deviceUID: outputUID, stream: 0)
         case .system:
-            let own = AudioObjects.processes.filter { AudioObjects.pid(ofProcess: $0) == getpid() }
-            description = CATapDescription(excludingProcesses: own, deviceUID: outputUID, stream: 0)
+            description = CATapDescription(excludingProcesses: processes, deviceUID: outputUID, stream: 0)
         }
         description.name = "Unsung"
         description.uuid = UUID()

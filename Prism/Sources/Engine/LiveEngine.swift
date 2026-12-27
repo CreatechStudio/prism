@@ -98,8 +98,9 @@ nonisolated final class LiveEngine: @unchecked Sendable {
     private static let maxFrames = 4_096
 
 
-    /// Testing: also copy the speaker feed here, and optionally keep the speakers silent.
+    /// Also copy the speaker feed here, for the meeting microphone. Set it before `start`.
     var recording: RingBuffer?
+    /// Testing: keep the speakers silent.
     var silenceOutput = false
 
     init(tap: any AudioIO, file: FileStream? = nil, separator: ChunkSeparator, plan: StreamingPlan, recorder: SongRecorder? = nil) {

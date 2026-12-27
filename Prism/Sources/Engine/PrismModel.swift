@@ -85,9 +85,16 @@ final class PrismModel {
     }
     /// Only Music: its volume is exactly known, and other apps' isn't.
     var canHideOriginal: Bool { source.bundleID == NowPlaying.music }
+    /// The way to keep any app's original out of a meeting.
+    let microphone = MeetingMicrophone()
     let perf = PerfRecorder()
 
-    private(set) var engine: LiveEngine? { didSet { if engine == nil { output.release() } } }
+    private(set) var engine: LiveEngine? {
+        didSet {
+            if engine == nil { output.release() }
+            microphone.use(engine)
+        }
+    }
     private var separator: ChunkSeparator?
     private var tappedProcesses: [AudioObjectID] = []
     private var listeners: [AudioListener] = []
@@ -110,6 +117,7 @@ final class PrismModel {
         mixer.onChange = { [weak self] in self?.applyGains() }
         mixer.onPresetsChange = { [weak self] in self?.saver.updateRecorder() }
         output.onChange = { [weak self] in self?.rebuild() }
+        microphone.onUsers = { [weak self] in self?.processesChanged() }
         musicVolume.onGain = { [weak self] in self?.engine?.setInputGain($0) }
         if let saved = UserDefaults.standard.string(forKey: "source"),
            let match = AudioSource.available().first(where: { $0.id == saved }) ?? (saved == "system" ? .system : nil) {
@@ -444,8 +452,14 @@ final class PrismModel {
 
     private func processesChanged() {
         refreshSources()
-        guard isOn, source.target != .system else { return }
-        if ProcessTap.processes(for: source.target) != tappedProcesses { rebuild() }
+        guard isOn else { return }
+        var tapped = tappedProcesses
+        if source.target == .system {
+            // One that was left out and has quit makes no difference.
+            let running = Set(AudioObjects.processes)
+            tapped.removeAll { !running.contains($0) }
+        }
+        if ProcessTap.processes(for: source.target, meetings: microphone.users) != tapped { rebuild() }
     }
 
     private func rebuild() {
@@ -463,7 +477,7 @@ final class PrismModel {
             play(file, on: speakers, with: separator)
             return
         }
-        let processes = ProcessTap.processes(for: source.target)
+        let processes = ProcessTap.processes(for: source.target, meetings: microphone.users)
         tappedProcesses = processes
         if source.target != .system && processes.isEmpty {
             status = .waiting(String(localized: "Play something in \(source.name)"))
@@ -588,7 +602,7 @@ final class PrismModel {
         if nowPlaying.supportsTransport, nowPlaying.track != nil { return nowPlaying.isPlaying }
         // Browsers and the rest don't say, but Core Audio knows which apps have their output running.
         let processes = source.target == .system
-            ? AudioObjects.processes.filter { AudioObjects.pid(ofProcess: $0) != getpid() } : tappedProcesses
+            ? AudioObjects.processes.filter { !tappedProcesses.contains($0) } : tappedProcesses
         return processes.contains(where: AudioObjects.isRunningOutput)
     }
 
@@ -596,6 +610,8 @@ final class PrismModel {
 
     /// The IDs of the windows that are open, minimized ones included. The menu bar panel isn't one.
     var openWindows: Set<String> = []
+    /// The main window shows just the lyrics, as when they're opened from the menu bar. Lasts until it's closed.
+    var onlyLyrics = false
     /// Any window that opens at launch is open by now. Launched in the background, Unsung may open none.
     var hasLaunched = false
 }

@@ -46,7 +46,7 @@ Unsung never replaces a file it has already saved.
 
 ## Lyrics
 
-Unsung plays a few seconds behind, so the lyrics in Music run ahead of what you hear. Click the speech bubble at the top of the panel for lyrics that keep time with Unsung, beside it in the window. Click a line to jump to it. If you scroll away without clicking, they go back to the line you're hearing after a few seconds.
+Unsung plays a few seconds behind, so the lyrics in Music run ahead of what you hear. Click the speech bubble at the top of the panel for lyrics that keep time with Unsung, beside it in the window. From the menu bar's panel, the lyrics get the window to themselves; the faders in its top corner bring in the rest. Click a line to jump to it. If you scroll away without clicking, they go back to the line you're hearing after a few seconds.
 
 - **Apple Music:** Unsung shows Apple's own lyrics, timed to the word, once Music has fetched them. If they don't appear, open the lyrics in Music.
 - **Other apps, or when Apple's aren't there:** the lyrics come from [LRCLIB](https://lrclib.net), a public collection. An ⓘ in the corner says so, because the words or their timing may be wrong.
@@ -61,16 +61,26 @@ Click the pin in the window's top corner to keep the window above other apps, an
 
 ## Screen sharing
 
-When you share your screen with sound, the other side gets the original as well as Unsung's mix: macOS lets Unsung silence the original at your speakers, but not in what other apps record. With Apple Music, Unsung holds Music's own volume almost at zero and makes up for it, so you hear no difference and the original all but disappears from the recording. To leave Music's volume alone, turn off Keep Music's Original Out of Screen Sharing in the ⋯ menu. Turning that off, or quitting Unsung, puts Music's volume back.
+When you share your screen with sound, the other side gets the original as well as Unsung's mix: macOS lets Unsung silence the original at your speakers, but not in what other apps record. There are two ways around that.
 
-This doesn't work with other apps yet.
+**In a meeting, whatever app you play from:** turn on Offer a Microphone for Meetings in the ⋯ menu, then choose Unsung Microphone as the microphone in the meeting. It carries your voice, from the microphone chosen in System Settings or under Your Microphone in the ⋯ menu, and Unsung's mix a little quieter under it. Share your screen without its sound, or the original goes along again.
+
+- On speakers, Unsung takes its own music out of what your microphone hears. It needs a second or two to learn your room, and headphones still work better.
+- Turn on the meeting app's setting for music or original sound if it has one. Otherwise it may take the music for noise and remove it.
+- The meeting app may ask to record your Mac's audio. Allow it: without that, the microphone is silent.
+- The others hear only the source you chose in Unsung. Choose All Mac Audio for several apps at once: the meeting app is left out of it, so nobody hears themselves. The music stops for a few seconds when you join.
+- If the meeting is in a browser, play the music from another app or browser. Unsung can't tell the two apart within one.
+- If Lark can't find a microphone just after you join, give it a minute or two. There's no need to let it restart the Mac's audio.
+- Unsung only listens to your own microphone while an app is using this one. When you quit Unsung it goes away, so choose another in the meeting first.
+
+**With Apple Music, also when you share the sound:** Unsung holds Music's own volume almost at zero and makes up for it, so you hear no difference and the original all but disappears from the recording. To leave Music's volume alone, turn off Keep Music's Original Out of Screen Sharing in the ⋯ menu. Turning that off, or quitting Unsung, puts Music's volume back.
 
 ## Good to know
 
 - Unsung works with Spotify, Apple Music, YouTube, TIDAL, Deezer, Amazon Music, Safari and Chrome, any other app you pick with Choose App… in the source menu, or every sound your Mac makes with All Mac Audio.
 - It needs a one-time 700 MB download to split music. After that it works offline, and nothing you play is uploaded. With the lyrics or the metronome's options open, or while it counts in the singing, Unsung may send LRCLIB a song's title, artist, album and length to look them up. In a browser, that's the title of whatever video is playing, unless it's 20 minutes or longer. It checks for updates once a day.
 - It plays a few seconds behind the original: about 2 seconds (Responsive), 4 (Balanced) or 8 (Studio).
-- Closing the window leaves Unsung playing from the menu bar. To clear it from the Dock as well, turn on Hide Dock Icon When Window Is Closed in the ⋯ menu; Open Window in the same menu brings both back.
+- Closing the window leaves Unsung playing from the menu bar. To clear it from the Dock as well, turn on Hide Dock Icon When Window Is Closed in the ⋯ menu; Open Main Window in the same menu, or after a right-click on the menu bar icon, brings both back.
 - Unsung is in English and Chinese, Simplified and Traditional, and follows the Mac's language. Saved files keep their English names, so Unsung finds them again in any language.
 
 ## How it works

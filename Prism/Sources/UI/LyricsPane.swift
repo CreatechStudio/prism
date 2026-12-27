@@ -3,7 +3,8 @@ import MelismaStage
 import SwiftUI
 
 /// The panel, and the lyrics beside it when they're open. With the controls hidden, the song's cover takes the
-/// panel's place. While the window is pinned, the lyrics can also have it to themselves.
+/// panel's place. The lyrics can also have the window to themselves: when they're opened from the menu bar, or
+/// while it's pinned.
 struct MainWindow: View {
     /// How much of each side shows.
     private struct Widths: Equatable { var panel, lyrics: CGFloat }
@@ -21,9 +22,9 @@ struct MainWindow: View {
     /// Light or dark, as the Mac is. Going back to nil instead would leave what's in the window dark.
     @State private var system: ColorScheme?
 
-    private var hasLyrics: Bool { showsLyrics && model.nowPlaying.followsSongs && !model.showsSetup }
+    private var hasLyrics: Bool { (showsLyrics || model.onlyLyrics) && model.nowPlaying.followsSongs && !model.showsSetup }
     private var target: Widths {
-        Widths(panel: hasLyrics && isPinned && pinsOnlyLyrics ? 0 : PrismPanel.width, lyrics: hasLyrics ? LyricsPane.width : 0)
+        Widths(panel: hasLyrics && (model.onlyLyrics || isPinned && pinsOnlyLyrics) ? 0 : PrismPanel.width, lyrics: hasLyrics ? LyricsPane.width : 0)
     }
 
     var body: some View {
@@ -67,7 +68,7 @@ struct MainWindow: View {
         // The panel leaves past the window's left edge.
         .frame(width: widths.panel + widths.lyrics, alignment: .trailing)
         .overlay(alignment: .topTrailing) {
-            WindowButtons(model: model, canHideControls: hasLyrics && target.panel > 0).ignoresSafeArea()
+            WindowButtons(model: model, hasControlsButton: hasLyrics && !(isPinned && pinsOnlyLyrics)).ignoresSafeArea()
         }
         // White text on the dark backdrop, from when that's more there than not. The whole window turns dark,
         // not just the panel, or a popover would get the white text and keep its light background.
@@ -100,18 +101,26 @@ struct MainWindow: View {
 private struct WindowButtons: View {
     static let width: CGFloat = 92
     let model: PrismModel
-    let canHideControls: Bool
+    let hasControlsButton: Bool
     @AppStorage("showsLyrics") private var showsLyrics = false
     @AppStorage("hidesControls") private var hidesControls = false
     @AppStorage("isPinned") private var isPinned = false
     @AppStorage("pinsOnlyLyrics") private var pinsOnlyLyrics = false
 
+    private var controlsAreHidden: Bool { hidesControls || model.onlyLyrics }
+
     var body: some View {
         HStack(spacing: 0) {
-            if canHideControls {
-                Button { hidesControls.toggle() } label: { icon("slider.vertical.3") }
-                    .help(hidesControls ? "Show Controls" : "Hide Controls")
-                    .accessibilityLabel(hidesControls ? "Show Controls" : "Hide Controls")
+            if hasControlsButton {
+                Button {
+                    hidesControls = !controlsAreHidden
+                    if model.onlyLyrics {
+                        showsLyrics = true   // they stay, and the panel joins them
+                        model.onlyLyrics = false
+                    }
+                } label: { icon("slider.vertical.3") }
+                    .help(controlsAreHidden ? "Show Controls" : "Hide Controls")
+                    .accessibilityLabel(controlsAreHidden ? "Show Controls" : "Hide Controls")
             }
             Button {
                 isPinned.toggle()
@@ -151,22 +160,28 @@ private struct WindowButtons: View {
     }
 }
 
-/// Opens and closes the lyrics, which sit beside the panel in the window. The menu bar panel has no room for them.
+/// Opens and closes the lyrics, which sit beside the panel in the window. The menu bar panel has no room for them,
+/// so from there they get the window to themselves.
 struct LyricsButton: View {
     let model: PrismModel
     @AppStorage("showsLyrics") private var showsLyrics = false
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isInMenuBar) private var isInMenuBar
 
-    private var isOpen: Bool { showsLyrics && model.openWindows.contains("main") }
+    private var isOpen: Bool { (showsLyrics || model.onlyLyrics) && model.openWindows.contains("main") }
 
     var body: some View {
         Button {
-            guard !model.openWindows.contains("main") else { return showsLyrics.toggle() }
-            showsLyrics = true
-            dismiss()   // the menu bar panel, which would stay on top of the window
-            openWindow(id: "main")
-            NSApp.activate()
+            if isOpen && model.onlyLyrics {
+                dismissWindow(id: "main")
+            } else if isOpen || !isInMenuBar {
+                showsLyrics.toggle()
+            } else {
+                dismiss()   // the menu bar panel, which would stay on top of the window
+                openWindow.main(of: model, onlyLyrics: true)
+            }
         } label: {
             Image(systemName: "quote.bubble")
                 .font(.system(size: 12, weight: .semibold))

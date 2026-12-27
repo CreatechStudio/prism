@@ -17,6 +17,22 @@
         }
       }
     },
+    "%@ (Not Connected)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（未连接）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（未連接）"
+          }
+        }
+      }
+    },
     "%@ downloaded" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1340,6 +1356,22 @@
         }
       }
     },
+    "Got It" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        }
+      }
+    },
     "GPU" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1448,6 +1480,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隱藏歌詞"
+          }
+        }
+      }
+    },
+    "In the meeting, choose Unsung Microphone. It carries your voice and Unsung's mix, so share your screen without its sound. Unsung takes the music out of your voice when it plays on speakers, but headphones work better." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在会议中选择“Unsung 麦克风”。它会同时传出你的声音和 Unsung 的混音，所以共享屏幕时不要共享电脑声音。外放时，Unsung 会从你的声音里去掉音乐，但戴上耳机效果更好。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在會議中選擇「Unsung 麥克風」。它會同時傳出你的聲音和 Unsung 的混音，所以共享螢幕時不要共享電腦聲音。使用揚聲器時，Unsung 會從你的聲音裡去掉音樂，但戴上耳機效果更好。"
           }
         }
       }
@@ -1932,6 +1980,22 @@
         }
       }
     },
+    "Offer a Microphone for Meetings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供会议用的麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供會議用的麥克風"
+          }
+        }
+      }
+    },
     "On" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1996,18 +2060,18 @@
         }
       }
     },
-    "Open Window" : {
+    "Open Main Window" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开窗口"
+            "value" : "打开主窗口"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟視窗"
+            "value" : "開啟主視窗"
           }
         }
       }
@@ -2316,6 +2380,22 @@
         }
       }
     },
+    "Same as in System Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随“系统设置”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟隨「系統設定」"
+          }
+        }
+      }
+    },
     "Saves the clicks in the files, and the counting if it's on, as loud as they're set in the panel" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2603,6 +2683,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unsung 沒有控制「%@」的權限，因此無法播放、暫停和切歌。請在「自動化」中允許。"
+          }
+        }
+      }
+    },
+    "Unsung isn't allowed to use your microphone, so it can't offer one for meetings. Allow it under Microphone, then turn this on again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 没有使用麦克风的权限，因此无法提供会议用的麦克风。请在“麦克风”中允许 Unsung，然后重新打开这个选项。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 沒有使用麥克風的權限，因此無法提供會議用的麥克風。請在「麥克風」中允許 Unsung，然後重新開啟這個選項。"
+          }
+        }
+      }
+    },
+    "Unsung Microphone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 麥克風"
           }
         }
       }
@@ -4123,6 +4235,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "展開控制區"
+          }
+        }
+      }
+    },
+    "Your Microphone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的麥克風"
           }
         }
       }

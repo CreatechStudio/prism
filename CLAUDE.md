@@ -22,6 +22,7 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 | `Engine/NowPlaying.swift` | What's playing. Spotify and Music: their notifications, plus AppleScript for transport and state. Other apps: `SystemPlayer` |
 | `Engine/SystemPlayer.swift` | What any other app says it's playing, through `NowPlayingHelper/` |
 | `NowPlayingHelper/` | The little library that asks macOS, from inside the Mac's own perl |
+| `Engine/MeetingMicrophone.swift` | The microphone for meetings: turning it on and off, and sending it the mix |
 | `Engine/MusicVolume.swift` | Keeping Music's original out of screen sharing |
 | `Engine/Lyrics.swift` | Which song and line is being heard (`LyricsTimeline`), and moving the lyrics to it |
 | `Engine/LyricsSources.swift` | Finding lyrics: Music's cache first, then LRCLIB |
@@ -29,6 +30,8 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 | `Engine/AudioTool.swift` | Pointing out apps that take over sound too, such as SoundSource. The list of them is here |
 | `Engine/ModelLocation.swift` | Downloading, checking and converting the model |
 | `Audio/` | Core Audio: the process tap, property helpers, ring buffer. `OutputWatcher` notices a new output device or sample rate |
+| `Audio/MicrophoneHelper.swift` | The process behind the meeting microphone (`--microphone`) |
+| `Audio/EchoCanceller.swift` | Taking the mix from the speakers back out of your voice |
 | `UI/PrismPanel.swift` | The whole panel, shown in both the window and the menu bar |
 | `UI/MetronomeRow.swift` | The metronome under the stems, and its corrections |
 | `UI/SaveView.swift` | The save button and its popover |
@@ -49,7 +52,7 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 - A pinned window is above ordinary panels, so open file choosers with `runOnTop()`, not `runModal()`.
 - Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `Mixer.gains(for:)` (listening) must agree.
 - Original plays the dry mix (`bypass`), not the sum of the stems.
-- Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode` and `hidesOriginal` (on by default) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Unsung asks at every launch.
+- Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode`, `hidesOriginal` (on by default), `offersMicrophone` and `voice` (your own microphone, which the helper reads too) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Unsung asks at every launch.
 - The bundle ID was `com.mattfalconer.Prism` up to 1.1.9. `Main.importOldSettings` copies the settings from there on the first launch; macOS asks for the permissions again.
 - Song changes arrive seconds before their audio leaves the model. `SongRecorder` lines them up by input frame, and keeps a song only if it was heard from the start.
 - Music's notifications carry no position, so a seek in Music is only seen by asking (`nowPlaying.checkPosition()`, every 2 s while Unsung is on). Missing one makes the song's natural end look like a skip, which drops its last seconds.
@@ -58,6 +61,13 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 - Only Spotify and Music say exactly what they're doing (`supportsTransport`), so only they are held on pause and saved song by song. Other apps' songs (`followsSongs`) are known well enough for the title, cover, lyrics and buttons; each stretch of their sound is one recording.
 - macOS tells only its own programs what's playing (MediaRemote, since 15.4). So `SystemPlayer` runs `/usr/bin/perl` with `libNowPlayingHelper.dylib` loaded. It isn't documented and may end with any macOS update; then other apps just have no songs. It hears about one app at a time: the last to start playing.
 - A tap's mute only reaches the speakers. Every other tap, and ScreenCaptureKit, still gets the original, whatever the mute behaviour or output device (measured on macOS 27.4). What they get is after the app's own volume, which is why `MusicVolume` turns Music down to 2 and `LiveEngine.turnedUp` makes up for it. Music's gain is exactly (volume − 1) / 99; Spotify's hasn't been measured.
+- The meeting microphone is a public tap in a public aggregate device, made by a second Unsung process that Unsung starts with `--microphone`. It needs its own process because a tap can't tell two sounds of one process apart. The mix goes to it through a pipe, and when that closes, it takes the device away and ends.
+- That device needs a real device's clock (`kAudioAggregateDeviceClockDeviceKey`): without it, Lark hears nothing and switches back. And it outlives a process that's killed, and so does the tap, so the helper removes old ones before it makes its own.
+- A tap takes in every new process with the bundle ID of one it had (`isProcessRestoreEnabled`, on by default). The helper has Unsung's own, so a muted tap left behind silenced Unsung for good, with nothing in the log. It's turned off there; keep it that way. Unmuted taps on Unsung still hear it then, so check with a microphone.
+- Don't use Apple's voice processing for the echo: it turns down every other app by about 9 dB. `EchoCanceller` only takes out Unsung's mix; other people's voices from the speakers are left to the meeting app.
+- Lark sometimes restarts the Mac's audio service, which destroys every tap and device. The helper makes its own again; `LiveEngine` has nothing for that yet.
+- Whoever reads a tap needs the audio-capture permission, so the meeting app does too. Without it there's silence and no error.
+- Anything that taps the whole Mac has to leave out `AudioObjects.isOurs`, or the microphone's sound comes round again. While the microphone is in use, it has to leave out the meeting apps too (`MeetingMicrophone.users`), or the others hear themselves. Core Audio doesn't list a tap's device among those an app is using, so every app that's taking in sound counts.
 - An app's sound may come from a helper with an unrelated bundle ID (WebKit's GPU process, say). `ProcessTap.processes` also matches by responsible process, through a private API looked up with `dlsym`.
 - Responsive and Balanced plans remember (`StreamingPlan.settling`): the time attention's keys and values from earlier chunks are kept, in 8 bits, and only new frames are computed. Studio, files and Save Now start from scratch every chunk. Keep a remembering plan's chunks the same size, or MLX can't reuse its buffers.
 - `--bench` compares with an offline separation. A stem that's nearly silent in the song gets a terrible SDR from errors nobody can hear, so look at `instr` and the stems that are really there.

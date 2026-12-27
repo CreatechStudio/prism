@@ -28,6 +28,8 @@
 	<string>Unsung shows what's playing in Spotify or Music, and plays, pauses and skips from its window.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Unsung listens to the app you choose so it can split its music into stems as it plays.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Unsung puts your voice into the microphone it offers to meeting apps, together with its mix.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>

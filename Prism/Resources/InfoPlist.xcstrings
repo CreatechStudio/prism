@@ -46,6 +46,29 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung puts your voice into the microphone it offers to meeting apps, together with its mix."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 会把你的声音和自己的混音一起放进它为会议软件提供的麦克风。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsung 會把你的聲音和自己的混音一起放進它為會議軟體提供的麥克風。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

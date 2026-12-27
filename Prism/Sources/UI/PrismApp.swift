@@ -17,7 +17,10 @@ struct PrismApp: App {
         Window("Unsung", id: "main") {
             MainWindow(model: model)
                 .onAppear { model.openWindows.insert("main") }
-                .onDisappear { model.openWindows.remove("main") }
+                .onDisappear {
+                    model.openWindows.remove("main")
+                    model.onlyLyrics = false
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
@@ -40,14 +43,73 @@ struct PrismApp: App {
         .restorationBehavior(.disabled)
 
         MenuBarExtra(isInserted: $showsMenuBarIcon) {
-            PrismPanel(model: model)
+            PrismPanel(model: model).environment(\.isInMenuBar, true)
         } label: {
-            // The app icon's bars: hollow until it's splitting, then solid.
-            Image(model.status == .live ? "MenuIconLive" : "MenuIcon")
-                .accessibilityLabel("Unsung")
+            MenuBarIcon(model: model)
         }
         .menuBarExtraStyle(.window)
         .onChange(of: showsDockIcon) { NSApp.setActivationPolicy(showsDockIcon ? .regular : .accessory) }
+    }
+}
+
+private struct MenuBarIcon: View {
+    let model: PrismModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        // The app icon's bars: hollow until it's splitting, then solid.
+        Image(model.status == .live ? "MenuIconLive" : "MenuIcon")
+            .accessibilityLabel("Unsung")
+            .onAppear { MenuBarMenu.shared.start { openWindow.main(of: model) } }
+    }
+}
+
+/// The menu bar icon's right-click menu. SwiftUI only opens the panel, whichever button is clicked, so this
+/// catches the click before it gets there.
+private final class MenuBarMenu: NSObject {
+    static let shared = MenuBarMenu()
+    private var monitor: Any?
+    private var openMainWindow = {}
+
+    func start(openMainWindow: @escaping () -> Void) {
+        self.openMainWindow = openMainWindow
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { event in
+            guard event.type == .rightMouseDown || event.modifierFlags.contains(.control),
+                  let button = event.window?.contentView?.statusBarButton else { return event }
+            self.show(under: button)
+            return nil
+        }
+    }
+
+    private func show(under button: NSStatusBarButton) {
+        let menu = NSMenu()
+        menu.addItem(withTitle: String(localized: "Open Main Window"), action: #selector(open), keyEquivalent: "").target = self
+        button.highlight(true)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 5), in: button)
+        button.highlight(false)
+    }
+
+    @objc private func open() { openMainWindow() }
+}
+
+private extension NSView {
+    var statusBarButton: NSStatusBarButton? {
+        self as? NSStatusBarButton ?? subviews.lazy.compactMap(\.statusBarButton).first
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether this is the menu bar's panel and not the window's.
+    @Entry var isInMenuBar = false
+}
+
+extension OpenWindowAction {
+    /// Brings up the main window: all of it, or just the lyrics.
+    func main(of model: PrismModel, onlyLyrics: Bool = false) {
+        model.onlyLyrics = onlyLyrics
+        self(id: "main")
+        NSApp.activate()
     }
 }
 
@@ -65,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Self.model.hasLaunched = true
         Self.model.restoreMusicVolume()
+        Self.model.microphone.restore()
         Updater.shared.start()
         let arguments = ProcessInfo.processInfo.arguments
         if let i = arguments.firstIndex(of: "--tap-pid"), let pid = pid_t(arguments[i + 1]) { Self.model.debugTap(pid: pid) }

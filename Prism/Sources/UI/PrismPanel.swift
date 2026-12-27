@@ -28,6 +28,7 @@ struct PrismPanel: View {
                 } else if let tool = model.audioTool {
                     AudioToolNotice(model: model, tool: tool)
                 }
+                if model.microphone.isNew || model.microphone.isDenied { MicrophoneNotice(microphone: model.microphone) }
                 if model.source.file == nil {
                     if model.saver.asksToSave {
                         SavePrompt(model: model)
@@ -496,6 +497,7 @@ private struct Footer: View {
     @AppStorage("hidesDockIcon") private var hidesDockIcon = false
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isInMenuBar) private var isInMenuBar
 
     var body: some View {
         HStack(spacing: 10) {
@@ -525,12 +527,14 @@ private struct Footer: View {
                 Divider()
                 Toggle("Keep Music's Original Out of Screen Sharing", isOn: $model.hidesOriginal)
                     .disabled(!model.canHideOriginal)
+                Toggle("Offer a Microphone for Meetings", isOn: Binding(get: { model.microphone.isOn }, set: { model.microphone.set($0) }))
+                if model.microphone.isOn { VoicePicker(microphone: model.microphone) }
                 Divider()
-                if !model.openWindows.contains("main") {   // without a Dock icon, this is the way back to it
-                    Button("Open Window") {
+                // Without a Dock icon, this is the way back to it.
+                if !model.openWindows.contains("main") || (isInMenuBar && model.onlyLyrics) {
+                    Button("Open Main Window") {
                         dismiss()   // the menu bar panel, which would stay on top of the window
-                        openWindow(id: "main")
-                        NSApp.activate()
+                        openWindow.main(of: model)
                     }
                 }
                 Button("Performance…") {
@@ -559,6 +563,22 @@ private struct Footer: View {
             .accessibilityLabel("More")
             .glassEffect(.regular.interactive(), in: .circle)
             .fixedSize()
+        }
+    }
+}
+
+/// Which of the Mac's microphones goes into the one for meetings.
+private struct VoicePicker: View {
+    @Bindable var microphone: MeetingMicrophone
+
+    var body: some View {
+        Picker("Your Microphone", selection: $microphone.voice) {
+            Text("Same as in System Settings").tag(VoiceChoice?.none)
+            Divider()
+            ForEach(microphone.voices, id: \.self) { Text(verbatim: $0.name).tag(Optional($0)) }
+            if let voice = microphone.voice, !microphone.voices.contains(voice) {
+                Text("\(voice.name) (Not Connected)").tag(Optional(voice))
+            }
         }
     }
 }
@@ -704,6 +724,28 @@ private struct AutomationNotice: View {
             .buttonStyle(.glass)
             .controlSize(.small)
         }
+    }
+}
+
+private struct MicrophoneNotice: View {
+    let microphone: MeetingMicrophone
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if microphone.isDenied {
+                Notice(symbol: "mic.slash.fill", tint: .orange,
+                       text: String(localized: "Unsung isn't allowed to use your microphone, so it can't offer one for meetings. Allow it under Microphone, then turn this on again."))
+                Button("Open Privacy Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                }
+            } else {
+                Notice(symbol: "mic.fill", tint: Palette.accent,
+                       text: String(localized: "In the meeting, choose Unsung Microphone. It carries your voice and Unsung's mix, so share your screen without its sound. Unsung takes the music out of your voice when it plays on speakers, but headphones work better."))
+                Button("Got It") { microphone.explained() }
+            }
+        }
+        .buttonStyle(.glass)
+        .controlSize(.small)
     }
 }
 

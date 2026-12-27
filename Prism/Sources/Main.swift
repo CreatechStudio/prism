@@ -7,6 +7,7 @@ enum Main {
         if arguments.contains("--bench") { exit(Bench.run(arguments)) }
         if arguments.contains("--live-test") { exit(LiveTest.run(arguments)) }
         if arguments.contains("--perf-report") { exit(PerfReport.run(arguments)) }
+        if arguments.contains("--microphone") { MicrophoneHelper.run() }
         #if PROMO
         if arguments.contains("--capture-app") { exit(PromoCommands.capture(arguments)) }
         if arguments.contains("--promo-stems") { exit(PromoCommands.stems(arguments)) }
