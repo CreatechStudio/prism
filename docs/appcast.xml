@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.17</title>
+      <pubDate>Sun, 27 Dec 2026 18:09:45 GMT</pubDate>
+      <sparkle:version>19</sparkle:version>
+      <sparkle:shortVersionString>1.1.17</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Unsung 1.1.17 lets you keep your voice out of the microphone for meetings, and makes room for the wide covers of videos.</p><ul><li>Under Your Microphone in the ⋯ menu, you can now choose None. Unsung Microphone then carries only Unsung&#x27;s mix, and Unsung doesn&#x27;t listen to any of your microphones. You can change it during the meeting.</li><li>A video&#x27;s wide cover went over the edge of the panel and covered the start of the title. It&#x27;s now shown whole, and the title moves over for it.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.17/Unsung-1.1.17.zip" type="application/octet-stream" sparkle:edSignature="SODj5OvEEw0gxRFGw2gXlx5pgPfvlRCf4ZZJOsakkeAOAorXAeXxHnC+vu5xpRcqbgXqXyoVJo36UVelEragAQ==" length="13554134"/>
+    </item>
+    <item>
       <title>Unsung 1.1.16</title>
       <pubDate>Sun, 27 Dec 2026 17:57:18 GMT</pubDate>
       <sparkle:version>18</sparkle:version>
