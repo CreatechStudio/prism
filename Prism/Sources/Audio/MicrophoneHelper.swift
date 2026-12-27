@@ -174,7 +174,12 @@ private final class Voice {
 
     /// Moves to the microphone that's wanted now, if it isn't that one already.
     func follow() {
-        for id in VoiceChoice.inOrder(chosen: VoiceChoice.chosen?.id, system: AudioObjects.uid(AudioObjects.defaultInputDevice)) {
+        let wanted = VoiceChoice.inOrder(chosen: VoiceChoice.chosen?.id, system: AudioObjects.uid(AudioObjects.defaultInputDevice))
+        if wanted.isEmpty, used != nil {
+            prismLog.notice("microphone: hearing nobody")
+            stop()
+        }
+        for id in wanted {
             // One that has been unplugged stays disconnected, even once it's back: then it's another object.
             if let used, used.uniqueID == id, used.isConnected { return }
             guard let device = AVCaptureDevice(uniqueID: id), let input = try? AVCaptureDeviceInput(device: device) else { continue }

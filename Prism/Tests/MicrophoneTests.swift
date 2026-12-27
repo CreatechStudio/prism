@@ -67,6 +67,8 @@ struct MicrophoneTests {
         #expect(VoiceChoice.inOrder(chosen: nil, system: "b") == ["b", "BuiltInMicrophoneDevice"])
         // Hearing itself would be a loop.
         #expect(VoiceChoice.inOrder(chosen: nil, system: "com.createchstudio.prism.microphone") == ["BuiltInMicrophoneDevice"])
+        // Not even the built-in one.
+        #expect(VoiceChoice.inOrder(chosen: VoiceChoice.nobody.id, system: "b").isEmpty)
     }
 
     @Test func forgetsWhatCameInBeforeTheMeeting() {

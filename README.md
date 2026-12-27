@@ -63,7 +63,7 @@ Click the pin in the window's top corner to keep the window above other apps, an
 
 When you share your screen with sound, the other side gets the original as well as Unsung's mix: macOS lets Unsung silence the original at your speakers, but not in what other apps record. There are two ways around that.
 
-**In a meeting, whatever app you play from:** turn on Offer a Microphone for Meetings in the ⋯ menu, then choose Unsung Microphone as the microphone in the meeting. It carries your voice, from the microphone chosen in System Settings or under Your Microphone in the ⋯ menu, and Unsung's mix a little quieter under it. Share your screen without its sound, or the original goes along again.
+**In a meeting, whatever app you play from:** turn on Offer a Microphone for Meetings in the ⋯ menu, then choose Unsung Microphone as the microphone in the meeting. It carries your voice, from the microphone chosen in System Settings or under Your Microphone in the ⋯ menu, and Unsung's mix a little quieter under it. Choose None there to leave your voice out and send only the mix. Share your screen without its sound, or the original goes along again.
 
 - On speakers, Unsung takes its own music out of what your microphone hears. It needs a second or two to learn your room, and headphones still work better.
 - Turn on the meeting app's setting for music or original sound if it has one. Otherwise it may take the music for noise and remove it.

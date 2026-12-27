@@ -85,7 +85,6 @@ private struct NowPlayingHeader: View {
     var body: some View {
         HStack(spacing: 12) {
             Artwork(url: model.nowPlaying.track?.artwork, hasTrack: model.nowPlaying.track != nil, fallback: model.source.icon)
-                .frame(width: 52, height: 52)
                 .onTapGesture {
                     coverClicks += 1
                     if coverClicks == 10 {
@@ -135,6 +134,13 @@ private struct Artwork: View {
     let fallback: NSImage?
     @State private var image: NSImage?
 
+    private static let height: CGFloat = 52
+    /// A video's cover is shown whole, and the title moves over for it. Nothing gets wider than 16:9.
+    private var width: CGFloat {
+        guard let size = image?.size, size.height > 0 else { return Self.height }
+        return Self.height * min(max(size.width / size.height, 1), 16 / 9)
+    }
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary)
@@ -145,6 +151,7 @@ private struct Artwork: View {
                 placeholder.transition(.opacity)
             }
         }
+        .frame(width: width, height: Self.height)
         .animation(.easeInOut(duration: 0.25), value: image)
         // The last cover stays up until the next one has loaded, then cross-fades: no flash of the app
         // icon on every track change.
@@ -574,9 +581,10 @@ private struct VoicePicker: View {
     var body: some View {
         Picker("Your Microphone", selection: $microphone.voice) {
             Text("Same as in System Settings").tag(VoiceChoice?.none)
+            Text("None").tag(Optional(VoiceChoice.nobody))
             Divider()
             ForEach(microphone.voices, id: \.self) { Text(verbatim: $0.name).tag(Optional($0)) }
-            if let voice = microphone.voice, !microphone.voices.contains(voice) {
+            if let voice = microphone.voice, voice != .nobody, !microphone.voices.contains(voice) {
                 Text("\(voice.name) (Not Connected)").tag(Optional(voice))
             }
         }

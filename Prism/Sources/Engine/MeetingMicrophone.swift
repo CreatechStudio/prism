@@ -8,6 +8,9 @@ nonisolated struct VoiceChoice: Hashable, Sendable {
     var id: String
     var name: String
 
+    /// No microphone at all: the meeting only gets Unsung's mix.
+    static let nobody = VoiceChoice(id: "", name: "")
+
     /// nil for the one that's chosen in System Settings.
     static var chosen: VoiceChoice? {
         get {
@@ -27,9 +30,10 @@ nonisolated struct VoiceChoice: Hashable, Sendable {
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// The ones to try, best first: a chosen one may be unplugged.
+    /// The ones to try, best first: a chosen one may be unplugged. None if nobody is to be heard.
     static func inOrder(chosen: String?, system: String?) -> [String] {
-        [chosen, system, "BuiltInMicrophoneDevice"].compactMap(\.self).filter { !isOurs($0) }
+        if chosen == nobody.id { return [] }
+        return [chosen, system, "BuiltInMicrophoneDevice"].compactMap(\.self).filter { !isOurs($0) }
     }
 
     private static func isOurs(_ id: String) -> Bool { id.hasPrefix("com.createchstudio.prism") }
