@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.19</title>
+      <pubDate>Mon, 28 Dec 2026 05:37:16 GMT</pubDate>
+      <sparkle:version>21</sparkle:version>
+      <sparkle:shortVersionString>1.1.19</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Unsung 1.1.19 fixes lyrics that were cut off after you made the window narrower.</p><ul><li>When you narrowed the window, the lyrics sometimes kept their old width and ran past its edge. They now always follow the window.</li><li>The window can no longer be made too small for the lyrics to be read.</li><li>In a wide window, more lines fit on one row.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.19/Unsung-1.1.19.zip" type="application/octet-stream" sparkle:edSignature="CSyJXkMIO/k1ORRmRkQL8RkcgY8teXojyJnYKtnqz5Wa2pzLr2ADUQltV+n/b92j/+2/O2AClpMVgEdlNf7TBA==" length="13567052"/>
+    </item>
+    <item>
       <title>Unsung 1.1.18</title>
       <pubDate>Mon, 28 Dec 2026 01:17:50 GMT</pubDate>
       <sparkle:version>20</sparkle:version>
