@@ -51,6 +51,7 @@ It was called Prism up to 1.1.10. The bundle ID (`com.createchstudio.prism`), th
 - Types are `MainActor` by default (`SWIFT_DEFAULT_ACTOR_ISOLATION`), so anything used off the main actor is marked `nonisolated`.
 - A pinned window is above ordinary panels, so open file choosers with `runOnTop()`, not `runModal()`.
 - The main window can only be resized while the lyrics are open. `MainWindow` holds its size fixed whenever it changes that itself, then lets go: a window that can be resized ignores a new ideal size.
+- `MelismaStage` must get its `lyricsFrame` in the same layout pass as its size (`LyricsPane` uses a `GeometryReader`). If the frame comes later, AppKit takes the gap around it for fixed margins, SwiftUI may keep that as the smallest size, and the words are cut off when the window gets narrower. It only happens now and then.
 - Gains act at the speaker end, so presets and faders are heard at once. `Preset.gain(of:)` (saved files) and `Mixer.gains(for:)` (listening) must agree.
 - Original plays the dry mix (`bypass`), not the sum of the stems.
 - Custom presets, `saveVersions` (preset IDs), `chosenApps`, `source`, `mode`, `hidesOriginal` (on by default), `offersMicrophone` and `voice` (your own microphone, which the helper reads too) are in UserDefaults. Whether to save (`saving`) deliberately isn't: Unsung asks at every launch.

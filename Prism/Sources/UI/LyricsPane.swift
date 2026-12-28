@@ -8,7 +8,7 @@ import SwiftUI
 struct MainWindow: View {
     /// How much of each side shows, and how tall the window is with the lyrics. Without them it's as tall as the panel.
     private struct Layout: Equatable { var panel, lyrics, height: CGFloat }
-    private static let leastLyrics = CGSize(width: 280, height: 240)
+    private static let leastLyrics = CGSize(width: 340, height: 300)
 
     let model: PrismModel
     @AppStorage("showsLyrics") private var showsLyrics = false
@@ -262,25 +262,33 @@ struct LyricsPane: View {
     static let width: CGFloat = 380
     private static let titleBar: CGFloat = 32
     let model: PrismModel
-    @State private var size = CGSize.zero
     private var lyrics: Lyrics { model.lyrics }
 
     private static let style: LyricsConfiguration = {
         var style = LyricsConfiguration()
         style.typography.fontSize = 26
         style.typography.fontWeight = .bold
+        // Left to itself this grows once the words are wider than 500, and lines that just fitted would break.
+        style.layout.horizontalPadding = 20
         // The GPU has the music to split as well.
         style.performance.fpsCap = 60
         return style
     }()
 
     var body: some View {
+        // The stage has to know where the words go from the start. If it's told a moment later, SwiftUI may have
+        // asked for its smallest size in between, and then it never gets smaller than it was, however small the window.
+        GeometryReader { stage(words: Self.words(in: $0.size)) }
+            .ignoresSafeArea()
+            .task { await lyrics.follow(model) }
+    }
+
+    private func stage(words: CGRect) -> some View {
         MelismaStage(controller: lyrics.controller, configuration: Self.style,
                      stageConfiguration: MelismaStageConfiguration(isPlaying: lyrics.isPlaying, lyricsFrame: words),
                      artwork: lyrics.artwork)
             .onLineTap { lyrics.play(from: $0.seekTime, in: model) }
             .onUserScroll { _ in lyrics.scrolled() }
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .overlay(alignment: .trailing) {
                 if lyrics.notFound {
                     VStack(spacing: 8) {
@@ -298,14 +306,12 @@ struct LyricsPane: View {
                         .padding(.trailing, WindowButtons.width).padding(.top, 2)
                 }
             }
-            .ignoresSafeArea()
-            .task { await lyrics.follow(model) }
     }
 
     /// Below the title bar, or moving the window by it would click a line and jump there.
-    private var words: CGRect {
-        CGRect(x: PrismPanel.width, y: Self.titleBar,
-               width: max(0, size.width - PrismPanel.width), height: max(0, size.height - Self.titleBar))
+    private static func words(in size: CGSize) -> CGRect {
+        CGRect(x: PrismPanel.width, y: titleBar,
+               width: max(0, size.width - PrismPanel.width), height: max(0, size.height - titleBar))
     }
 }
 
