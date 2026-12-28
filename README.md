@@ -48,6 +48,8 @@ Unsung never replaces a file it has already saved.
 
 Unsung plays a few seconds behind, so the lyrics in Music run ahead of what you hear. Click the speech bubble at the top of the panel for lyrics that keep time with Unsung, beside it in the window. From the menu bar's panel, the lyrics get the window to themselves; the faders in its top corner bring in the rest. Click a line to jump to it. If you scroll away without clicking, they go back to the line you're hearing after a few seconds.
 
+With the lyrics open, drag the window's edges to give them more room or less. Unsung remembers the size for next time.
+
 - **Apple Music:** Unsung shows Apple's own lyrics, timed to the word, once Music has fetched them. If they don't appear, open the lyrics in Music.
 - **Other apps, or when Apple's aren't there:** the lyrics come from [LRCLIB](https://lrclib.net), a public collection. An ⓘ in the corner says so, because the words or their timing may be wrong.
 

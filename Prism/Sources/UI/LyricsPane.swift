@@ -4,45 +4,63 @@ import SwiftUI
 
 /// The panel, and the lyrics beside it when they're open. With the controls hidden, the song's cover takes the
 /// panel's place. The lyrics can also have the window to themselves: when they're opened from the menu bar, or
-/// while it's pinned.
+/// while it's pinned. While they're open the window can be resized, and they get all the room the panel doesn't need.
 struct MainWindow: View {
-    /// How much of each side shows.
-    private struct Widths: Equatable { var panel, lyrics: CGFloat }
+    /// How much of each side shows, and how tall the window is with the lyrics. Without them it's as tall as the panel.
+    private struct Layout: Equatable { var panel, lyrics, height: CGFloat }
+    private static let leastLyrics = CGSize(width: 280, height: 240)
 
     let model: PrismModel
     @AppStorage("showsLyrics") private var showsLyrics = false
     @AppStorage("hidesControls") private var hidesControls = false
     @AppStorage("isPinned") private var isPinned = false
     @AppStorage("pinsOnlyLyrics") private var pinsOnlyLyrics = false
+    /// The size the window was last dragged to. No height means as tall as the panel.
+    @AppStorage("lyricsWidth") private var lyricsWidth = Double(LyricsPane.width)
+    @AppStorage("lyricsHeight") private var lyricsHeight = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nil until the window has appeared.
-    @State private var opened: Widths?
+    @State private var opened: Layout?
+    /// The window can't be resized meanwhile, because it has to follow `opened`.
+    @State private var isSliding = true
+    /// How wide the lyrics are drawn while they slide.
+    @State private var slidingWidth: CGFloat?
+    /// What the window really is, which after a drag or a zoom isn't what `opened` says.
+    @State private var size = CGSize.zero
     /// How tall the panel last was, so the window stays that tall without it.
     @State private var height: CGFloat = 500
     /// Light or dark, as the Mac is. Going back to nil instead would leave what's in the window dark.
     @State private var system: ColorScheme?
 
     private var hasLyrics: Bool { (showsLyrics || model.onlyLyrics) && model.nowPlaying.followsSongs && !model.showsSetup }
-    private var target: Widths {
-        Widths(panel: hasLyrics && (model.onlyLyrics || isPinned && pinsOnlyLyrics) ? 0 : PrismPanel.width, lyrics: hasLyrics ? LyricsPane.width : 0)
+    private var target: Layout {
+        guard hasLyrics else { return Layout(panel: PrismPanel.width, lyrics: 0, height: height) }
+        let onlyLyrics = model.onlyLyrics || isPinned && pinsOnlyLyrics
+        let least = onlyLyrics ? Self.leastLyrics.height : height
+        return Layout(panel: onlyLyrics ? 0 : PrismPanel.width, lyrics: max(lyricsWidth, Self.leastLyrics.width),
+                      height: lyricsHeight == 0 ? height : max(lyricsHeight, least))
     }
 
     var body: some View {
-        let widths = opened ?? target, shown = widths.lyrics / LyricsPane.width
+        let layout = opened ?? target, showsLyrics = layout.lyrics > 0, resizes = showsLyrics && !isSliding
+        let fullWidth = slidingWidth ?? layout.lyrics, shown = showsLyrics ? min(1, layout.lyrics / fullWidth) : 0
         let showsCover = hasLyrics && hidesControls
-        ZStack {
-            if widths.panel == 0 {
-                Color.clear.frame(width: PrismPanel.width, height: height)
+        ZStack(alignment: .top) {
+            if layout.panel == 0 {
+                Color.clear.frame(width: PrismPanel.width)
             } else if showsCover {
                 CoverView(model: model)
-                    .frame(width: PrismPanel.width, height: height)
+                    .frame(width: PrismPanel.width)
+                    .frame(minHeight: height, maxHeight: .infinity)
                     .transition(.opacity)
             } else {
                 // One panel with the lyrics or without, so opening them doesn't start it afresh.
                 PrismPanel(model: model)
+                    .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .frame(maxHeight: showsLyrics ? .infinity : nil, alignment: .top)
                     .background {
-                        if widths.lyrics > 0 {
+                        if showsLyrics {
                             // Blurred, and dark enough to read the panel on any cover.
                             Rectangle().fill(.ultraThinMaterial).overlay(.black.opacity(0.3)).ignoresSafeArea()
                                 .opacity(shown)
@@ -53,20 +71,34 @@ struct MainWindow: View {
             }
         }
         .animation(.smooth(duration: 0.35), value: showsCover)
-        .opacity(widths.panel / PrismPanel.width)
-        .padding(.trailing, widths.lyrics)
-        // Behind, and as tall as the panel: the cover's colours fill the whole window. Always full width,
+        .opacity(layout.panel / PrismPanel.width)
+        .frame(minWidth: PrismPanel.width + (resizes ? Self.leastLyrics.width : layout.lyrics),
+               idealWidth: PrismPanel.width + layout.lyrics,
+               maxWidth: resizes ? .infinity : PrismPanel.width + layout.lyrics,
+               minHeight: resizes ? (layout.panel == 0 ? Self.leastLyrics.height : nil) : showsLyrics ? layout.height : nil,
+               idealHeight: showsLyrics ? layout.height : nil,
+               maxHeight: resizes ? .infinity : showsLyrics ? layout.height : nil,
+               alignment: .topLeading)
+        // Behind, and as tall as the window, which the cover's colours fill. Always full width while it slides,
         // so the words hold still while the window grows and shrinks over them.
         .background(alignment: .leading) {
-            if widths.lyrics > 0 {
+            if showsLyrics {
                 LyricsPane(model: model)
-                    .frame(width: PrismPanel.width + LyricsPane.width)
+                    .frame(width: resizes ? nil : PrismPanel.width + fullWidth)
                     .opacity(shown)
                     .environment(\.colorScheme, .dark)
             }
         }
         // The panel leaves past the window's left edge.
-        .frame(width: widths.panel + widths.lyrics, alignment: .trailing)
+        .padding(.leading, layout.panel - PrismPanel.width)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) {
+            guard resizes, let window = $0.object as? NSWindow, window.identifier?.rawValue.hasPrefix("main") == true else { return }
+            lyricsWidth = size.width - layout.panel
+            lyricsHeight = abs(size.height - height) < 1 ? 0 : size.height
+        }
+        // Without the lyrics there's nothing to fill a whole screen with.
+        .windowFullScreenBehavior(.disabled)
         .overlay(alignment: .topTrailing) {
             WindowButtons(model: model, hasControlsButton: hasLyrics && !(isPinned && pinsOnlyLyrics)).ignoresSafeArea()
         }
@@ -80,20 +112,45 @@ struct MainWindow: View {
     }
 
     /// A SwiftUI animation moves what's in a window, but the window itself jumps to its final size. So the
-    /// widths really change, a frame at a time.
-    private func slide(to target: Widths) async {
-        if let from = opened, from != target, !reduceMotion {
+    /// sizes really change, a frame at a time.
+    private func slide(to target: Layout) async {
+        var from = opened ?? target, target = target
+        if !isSliding, from.lyrics > 0 {
+            let now = Layout(panel: from.panel, lyrics: size.width - from.panel, height: size.height)
+            // Dragged, zoomed or tiled since: the lyrics keep that size for as long as they're open.
+            if target.lyrics > 0, abs(now.lyrics - from.lyrics) > 1 || abs(now.height - from.height) > 1 {
+                target.lyrics = now.lyrics
+                target.height = target.panel == 0 ? now.height : max(now.height, height)
+            }
+            from = now
+        }
+        if from.lyrics > 0 || target.lyrics > 0 {
+            slidingWidth = max(from.lyrics, target.lyrics)
+            if from != target {
+                if from.lyrics == 0 { from.height = height }
+                opened = from
+                isSliding = true
+            }
+        }
+        if from != target, from.lyrics > 0 || target.lyrics > 0, !reduceMotion {
             // Quick to start and slow to settle. No bounce: past its full width the window has nothing to show.
             let spring = Spring(duration: 0.5, bounce: 0), start = Date()
             while !Task.isCancelled {
                 let done = spring.value(target: 1.0, time: Date().timeIntervalSince(start))
                 guard done < 0.998 else { break }
-                opened = Widths(panel: from.panel + (target.panel - from.panel) * done,
-                                lyrics: from.lyrics + (target.lyrics - from.lyrics) * done)
+                opened = Layout(panel: from.panel + (target.panel - from.panel) * done,
+                                lyrics: from.lyrics + (target.lyrics - from.lyrics) * done,
+                                height: from.height + (target.height - from.height) * done)
                 try? await Task.sleep(for: .milliseconds(8))
             }
         }
-        if !Task.isCancelled { opened = target }
+        guard !Task.isCancelled else { return }
+        opened = target
+        // The window takes on the last size before it's let go, or it would keep the one before.
+        try? await Task.sleep(for: .milliseconds(50))
+        guard !Task.isCancelled else { return }
+        isSliding = false
+        slidingWidth = nil
     }
 }
 
@@ -199,9 +256,11 @@ struct LyricsButton: View {
 }
 
 /// The words, moving as they do in Apple Music, in time with what Unsung plays. They keep to the right of the
-/// window; the backdrop, made from the cover, goes all the way across behind the panel.
+/// panel; the backdrop, made from the cover, goes all the way across behind the panel.
 struct LyricsPane: View {
+    /// How wide the words are until the window is resized.
     static let width: CGFloat = 380
+    private static let titleBar: CGFloat = 32
     let model: PrismModel
     @State private var size = CGSize.zero
     private var lyrics: Lyrics { model.lyrics }
@@ -225,7 +284,7 @@ struct LyricsPane: View {
             .overlay(alignment: .trailing) {
                 if lyrics.notFound {
                     Text("No lyrics found").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
-                        .frame(width: Self.width)
+                        .frame(width: words.width)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -238,7 +297,11 @@ struct LyricsPane: View {
             .task { await lyrics.follow(model) }
     }
 
-    private var words: CGRect { CGRect(x: size.width - Self.width, y: 0, width: Self.width, height: size.height) }
+    /// Below the title bar, or moving the window by it would click a line and jump there.
+    private var words: CGRect {
+        CGRect(x: PrismPanel.width, y: Self.titleBar,
+               width: max(0, size.width - PrismPanel.width), height: max(0, size.height - Self.titleBar))
+    }
 }
 
 private struct LRCLIBNote: View {
