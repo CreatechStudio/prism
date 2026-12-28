@@ -6,6 +6,15 @@
     <description>Updates to Prism</description>
     <language>en</language>
     <item>
+      <title>Unsung 1.1.18</title>
+      <pubDate>Mon, 28 Dec 2026 01:17:50 GMT</pubDate>
+      <sparkle:version>20</sparkle:version>
+      <sparkle:shortVersionString>1.1.18</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Unsung 1.1.18 lets you resize the window while the lyrics are open, and tells you what to do when Apple&#x27;s lyrics go missing.</p><ul><li>With the lyrics open, drag the window&#x27;s edges to give them more room or less. Unsung remembers the size for next time.</li><li>After a cleaning app such as CleanMyMac clears the caches while Music is open, Unsung can&#x27;t find Apple&#x27;s lyrics until you quit Music and open it again. It now says so.</li><li>Unsung is now registered with LRCLIB, where it looks up lyrics when Apple&#x27;s aren&#x27;t there. LRCLIB allows it more requests, so lookups are less likely to be turned away.</li></ul><p>macOS 26 or later, Apple silicon. This build isn&#x27;t notarized by Apple: if macOS refuses to open it the first time, go to System Settings › Privacy &amp; Security and choose Open Anyway.</p>]]></description>
+      <enclosure url="https://github.com/CreatechStudio/unsung/releases/download/v1.1.18/Unsung-1.1.18.zip" type="application/octet-stream" sparkle:edSignature="r3f24GbQWLG7VjrRcLKKvVyi118ZJ8iU3XvXZjfIzQkzFC6+X//64IwrMk3IgdWVexosNoleTha1EmXkngAFAg==" length="13567167"/>
+    </item>
+    <item>
       <title>Unsung 1.1.17</title>
       <pubDate>Sun, 27 Dec 2026 18:09:45 GMT</pubDate>
       <sparkle:version>19</sparkle:version>
