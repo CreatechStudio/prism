@@ -32,6 +32,8 @@ final class Lyrics {
     var source: FoundLyrics.Source? { heard?.lyrics?.source }
     /// Where the singing begins in the song being heard; empty when that isn't known.
     private(set) var singing: [Double] = []
+    /// Music has to be opened again before Apple's lyrics can be found.
+    private(set) var isMusicCacheGone = false
     var notFound: Bool { heard.map { $0.searched && $0.lyrics == nil } ?? false }
 
     @ObservationIgnored private var timeline = LyricsTimeline()
@@ -152,6 +154,8 @@ final class Lyrics {
             guard !Task.isCancelled, let track = entries[track.id]?.track else { return }
             let song = Song(track)
             while !Task.isCancelled, entries[track.id]?.lyrics?.source != .apple {
+                let isGone = fromMusic && AppleLyrics.isCacheGone
+                if isMusicCacheGone != isGone { isMusicCacheGone = isGone }
                 if fromMusic, let found = await AppleLyrics.find(song) {
                     entries[track.id]?.lyrics = found
                     return

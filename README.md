@@ -50,7 +50,7 @@ Unsung plays a few seconds behind, so the lyrics in Music run ahead of what you 
 
 With the lyrics open, drag the window's edges to give them more room or less. Unsung remembers the size for next time.
 
-- **Apple Music:** Unsung shows Apple's own lyrics, timed to the word, once Music has fetched them. If they don't appear, open the lyrics in Music.
+- **Apple Music:** Unsung shows Apple's own lyrics, timed to the word, once Music has fetched them. If they don't appear, open the lyrics in Music. After a cleaning app such as CleanMyMac has cleared the caches, quit Music and open it again.
 - **Other apps, or when Apple's aren't there:** the lyrics come from [LRCLIB](https://lrclib.net), a public collection. An ⓘ in the corner says so, because the words or their timing may be wrong.
 
 This works with any app that tells macOS what it's playing, as most music apps and browsers do: if Control Center shows the song, so does Unsung, with its cover and buttons to pause and skip. For a video, Unsung finds the song in the title, and allows for a few seconds' difference in length. When several apps play at once, macOS only says what the last one to start is playing.

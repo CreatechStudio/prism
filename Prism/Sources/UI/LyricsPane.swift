@@ -283,13 +283,18 @@ struct LyricsPane: View {
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .overlay(alignment: .trailing) {
                 if lyrics.notFound {
-                    Text("No lyrics found").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
-                        .frame(width: words.width)
+                    VStack(spacing: 8) {
+                        Text("No lyrics found").font(.title3.weight(.semibold))
+                        if lyrics.isMusicCacheGone { Text(LRCLIBNote.reopenMusic).font(.callout).multilineTextAlignment(.center) }
+                    }
+                    .foregroundStyle(.white.opacity(0.6))
+                    .padding(.horizontal, 24)
+                    .frame(width: words.width)
                 }
             }
             .overlay(alignment: .topTrailing) {
                 if lyrics.source == .lrclib {
-                    LRCLIBNote(fromMusic: model.nowPlaying.player == NowPlaying.music)
+                    LRCLIBNote(fromMusic: model.nowPlaying.player == NowPlaying.music, isMusicCacheGone: lyrics.isMusicCacheGone)
                         .padding(.trailing, WindowButtons.width).padding(.top, 2)
                 }
             }
@@ -305,12 +310,18 @@ struct LyricsPane: View {
 }
 
 private struct LRCLIBNote: View {
+    static var reopenMusic: String {
+        String(localized: "Music's cache was deleted while Music was open. To get Apple's lyrics, quit Music and open it again.")
+    }
+
     let fromMusic: Bool
+    let isMusicCacheGone: Bool
     @State private var showsNote = false
 
     private var note: String {
         let warning = String(localized: "These lyrics are from LRCLIB, a public collection, so the words or their timing may be wrong.")
-        return fromMusic ? warning + " " + String(localized: "To get Apple's own, open the lyrics in Music.") : warning
+        guard fromMusic else { return warning }
+        return warning + " " + (isMusicCacheGone ? Self.reopenMusic : String(localized: "To get Apple's own, open the lyrics in Music."))
     }
 
     var body: some View {

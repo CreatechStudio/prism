@@ -1804,6 +1804,22 @@
         }
       }
     },
+    "Music's cache was deleted while Music was open. To get Apple's lyrics, quit Music and open it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“音乐”打开期间，它的缓存被删除了。想用 Apple 的歌词，请退出“音乐”再重新打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「音樂」開啟期間，它的快取被刪除了。想用 Apple 的歌詞，請結束「音樂」再重新開啟。"
+          }
+        }
+      }
+    },
     "Mute" : {
       "localizations" : {
         "zh-Hans" : {

@@ -25,6 +25,11 @@ nonisolated struct FoundLyrics: Sendable {
 /// cache, in the clear. That isn't documented, so anything unexpected in there counts as not found.
 nonisolated enum AppleLyrics {
     private static let folder = URL.libraryDirectory.appending(path: "Caches/com.apple.Music", directoryHint: .isDirectory)
+    private static let database = folder.appending(path: "Cache.db")
+
+    /// Music opens its cache as it starts. When a cleaning app deletes it after that, Music goes on writing to the
+    /// deleted files, which nobody else can open, until it's quit and opened again.
+    static var isCacheGone: Bool { !FileManager.default.fileExists(atPath: database.path) }
 
     @concurrent static func find(_ song: Song) async -> FoundLyrics? {
         for response in responses() {
@@ -46,7 +51,7 @@ nonisolated enum AppleLyrics {
     private static func responses() -> [Data] {
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
-        guard sqlite3_open_v2(folder.appending(path: "Cache.db").path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return [] }
+        guard sqlite3_open_v2(Self.database.path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return [] }
         sqlite3_busy_timeout(database, 200)
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -150,7 +155,10 @@ nonisolated enum LRCLIB {
 
     private static func ask<Answer: Decodable>(_ method: String, _ details: [String: String]) async -> Answer? {
         let url = URL(string: "https://lrclib.net/api/\(method)")!.appending(queryItems: details.map { URLQueryItem(name: $0, value: $1) })
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
+        var request = URLRequest(url: url)
+        // Unsung is registered there, so it may ask more often. The ID is public, not a secret.
+        request.setValue("Y44R1neBJI64cYSGLuE1QauKufIlnnSE_Jvgz8yV1RI", forHTTPHeaderField: "Lrclib-App-Id")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? JSONDecoder().decode(Answer.self, from: data)
     }
