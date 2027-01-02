@@ -113,3 +113,7 @@ To run the tests, press ⌘U. They play no sound and need no model.
 ## Licence
 
 Unsung is free software under the GNU General Public License v3.0; see [`LICENSE`](LICENSE). Credits for the code it builds on are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## Community
+
+[LINUX DO](https://linux.do/)
